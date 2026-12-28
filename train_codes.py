@@ -2,6 +2,7 @@
 
 import argparse
 import copy
+import fcntl
 import json
 import time
 from itertools import count
@@ -148,6 +149,12 @@ def finalize(folder, model, best, x, limits, mean, scale):
 def fit(ds, kind, recipe):
     folder = BASE / ds / kind / recipe
     folder.mkdir(exist_ok=True, parents=True)
+    with (folder / ".fit.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        fit_locked(ds, kind, recipe, folder)
+
+
+def fit_locked(ds, kind, recipe, folder):
     if (folder / "done.json").exists():
         print("Already finished", folder, flush=True)
         return
