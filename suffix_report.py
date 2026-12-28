@@ -120,6 +120,30 @@ def diagnostics(ds, catalog, slices):
                     )
 
 
+def new_hits(ds):
+    root = Path("cache") / ds
+    meta = json.loads((root / "meta.json").read_text())
+    keys = [
+        json.loads(row)[0] for row in (root / "catalog.jsonl").read_text().splitlines()
+    ]
+    for p in (1, 2, 3):
+        y = np.loadtxt(root / f"{p}.tsv", dtype=np.int64, usecols=meta["window"])
+        new = y >= meta["periods"][p - 1]["items"]
+        for seed in SEEDS if ds == "mind" else (CONFIG["seed"],):
+            for name in NAMES:
+                rank = baseline(ds, p, name, seed)
+                for item, n in Counter(y[new & (rank <= 10)]).most_common():
+                    yield {
+                        "dataset": ds,
+                        "period": p,
+                        "seed": seed,
+                        "model": name,
+                        "item": keys[item],
+                        "positives": int((y == item).sum()),
+                        "hits": n,
+                    }
+
+
 def replicas():
     root = Path("cache/mind")
     meta = json.loads((root / "meta.json").read_text())
@@ -170,6 +194,7 @@ if __name__ == "__main__":
             {"seed": CONFIG["seed"], **row} for row in replay(ds, NAMES)
         )
     tables["mind_seeds"] = list(replicas())
+    tables["new_hits"] = [r for ds in ("mind", "beauty") for r in new_hits(ds)]
     for seed in SEEDS[1:]:
         tables["replay"].extend(
             {"seed": seed, **row} for row in replay("mind", ("rq4plus1",), seed=seed)

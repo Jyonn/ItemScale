@@ -45,6 +45,8 @@ def replay(ds, names=ARMS, *, seed=CONFIG["seed"]):
             if name in VARIANTS:
                 config, source, fresh = setup(ds, name, limits)
                 config.seed = seed
+                if replica:
+                    config.out = str(BASE)
                 record = json.loads(
                     (folder / ("done.json" if replica else f"{stem}.json")).read_text()
                 )
