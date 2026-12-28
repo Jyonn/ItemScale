@@ -14,12 +14,23 @@ class ParallelTiger(nn.Module):
         super().__init__()
         self.atomic = codes is None
         self.stride = 1 if self.atomic else codes.shape[1]
-        vocab = n_items if self.atomic else self.stride * K
+        self.radices = (
+            (K,) * self.stride if self.stride != 6 else (K, K, K, K, 1024, 1024)
+        )
+        vocab = n_items if self.atomic else sum(self.radices)
         if codes is not None:
-            assert self.stride in (5, 8)
-            assert codes.shape == (n_items, self.stride) and codes.dtype == torch.uint8
+            assert self.stride in (5, 6, 8)
+            assert codes.shape == (n_items, self.stride)
+            if self.stride == 6:
+                assert codes.dtype == torch.int16
+                assert (codes >= 0).all() and (
+                    codes < codes.new_tensor(self.radices)
+                ).all()
+            else:
+                assert codes.dtype == torch.uint8
         self.register_buffer("codes", codes, persistent=False)
-        self.register_buffer("offset", torch.arange(self.stride) * K, persistent=False)
+        offsets = torch.tensor([sum(self.radices[:j]) for j in range(self.stride)])
+        self.register_buffer("offset", offsets, persistent=False)
         cfg = T5Config(
             vocab_size=vocab,
             d_model=width,
@@ -53,7 +64,14 @@ class ParallelTiger(nn.Module):
         w = self.t5.embed_tokens.weight
         if self.atomic:
             return F.linear(h * self.scale, w[:limit])
-        return F.linear(h * self.scale, w).unflatten(-1, (self.stride, K))
+        out = F.linear(h * self.scale, w)
+        if self.stride == 6:
+            semantic = out[..., : 4 * K].unflatten(-1, (4, K))
+            address = out[..., 4 * K :].unflatten(-1, (2, 1024))
+            return torch.cat(
+                [F.pad(semantic, (0, 1024 - K), value=-torch.inf), address], dim=-2
+            )
+        return out.unflatten(-1, (self.stride, K))
 
     def loss(self, items, targets, limit):
         keep = targets >= 0

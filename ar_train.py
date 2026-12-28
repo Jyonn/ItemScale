@@ -15,7 +15,25 @@ ROOT = Path("runs/ar")
 MODES = ("dual", "serial")
 
 
-class AutoregressiveTiger(MultiTiger):
+class SemanticTiger(MultiTiger):
+    def sid_head(self, h, j):
+        assert 0 <= j < 4
+        return F.linear(
+            h * self.scale, self.t5.embed_tokens.weight[j * K : (j + 1) * K]
+        )
+
+    def teacher_states(self, items, targets, depth):
+        # Target i doubles as the next history item for packed sequences.
+        keep = targets >= 0
+        next_items = F.pad(items[:, 1:], (0, 1), value=-1)
+        seq = torch.cat([items[:, :1], torch.where(keep, targets, next_items)], dim=1)
+        step = self.stride
+        tokens = self.tokenize(seq)[:, : items.shape[1] * step + depth - 1]
+        h = self.task_hidden(tokens, REC)
+        return [h[:, step + j :: step][keep] for j in range(depth)]
+
+
+class AutoregressiveTiger(SemanticTiger):
     """Identical parameterization to parallel 4+1, with two tied output heads."""
 
     def __init__(self, codes, *, mode, width=128, layers=4):
@@ -30,26 +48,13 @@ class AutoregressiveTiger(MultiTiger):
         assert self.stride == 5 and mode in MODES
         self.mode = mode
 
-    def sid_head(self, h, j):
-        assert 0 <= j < 4
-        return F.linear(
-            h * self.scale, self.t5.embed_tokens.weight[j * K : (j + 1) * K]
-        )
-
     def aid_head(self, h):
         return F.linear(h * self.scale, self.t5.embed_tokens.weight[4 * K :])
 
     def teacher_logits(self, items, targets):
-        # Align target i's first code to history position 5*(i+1). For packed
-        # sequences, target i doubles as the next history item for target i+1.
-        keep = targets >= 0
-        next_items = F.pad(items[:, 1:], (0, 1), value=-1)
-        seq = torch.cat([items[:, :1], torch.where(keep, targets, next_items)], dim=1)
         # The last predicted AID is never consumed. Split mode stops one token earlier.
         depth = 4 if self.mode == "dual" else 5
-        tokens = self.tokenize(seq)[:, : items.shape[1] * 5 + depth - 1]
-        h = self.task_hidden(tokens, REC)
-        states = [h[:, 5 + j :: 5][keep] for j in range(depth)]
+        states = self.teacher_states(items, targets, depth)
         sid = [self.sid_head(states[j], j) for j in range(4)]
         aid = self.aid_head(states[0] if self.mode == "dual" else states[4])
         return torch.stack([*sid, aid], dim=1)

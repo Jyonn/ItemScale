@@ -86,7 +86,7 @@ def search(model, trie, items, available, width, k=10):
         score = joint.gather(1, keep)
         chosen = child.flatten(1).gather(1, keep)
         paths.append(chosen.masked_fill(~score.isfinite(), -1))
-        if j < 3 or model.mode == "serial":
+        if j < 3 or model.mode != "dual":
             prev = keep // K + torch.arange(n, device=device)[:, None] * nodes.shape[1]
             cache.reorder_cache(prev.flatten())
             token = (keep % K + j * K).reshape(-1, 1)
@@ -94,11 +94,14 @@ def search(model, trie, items, available, width, k=10):
             cache = output.past_key_values
             h = output.last_hidden_state[:, -1]
         nodes = chosen.clamp_min(0)
-    if aid is None:
-        aid = model.aid_head(h).float().log_softmax(-1).view(n, width, K)
     ids, ok = trie.allowed(4, nodes, available)
     sid = score[:, :, None].expand_as(ids).masked_fill(~ok, -torch.inf)
-    fused = sid + aid[:, :, : ids.shape[-1]]
+    if model.mode == "conditional":
+        fused = sid + model.group_logp(h.view(n, width, -1), ids, ok)
+    else:
+        if aid is None:
+            aid = model.aid_head(h).float().log_softmax(-1).view(n, width, K)
+        fused = sid + aid[:, :, : ids.shape[-1]]
     top, values = shortlist(ids, fused, k)
     only, _ = shortlist(ids, sid, k)
     return top, values, only, paths
