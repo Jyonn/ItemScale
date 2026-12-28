@@ -1,5 +1,7 @@
 # ItemScale
 
+[按期验证与早停 · 微调对比累计重训](PERIOD.md) · [交互曲线](results/period/curves.html)
+
 [动态更新 · 逐期微调、跳过更新与累计重训](DYNAMIC.md)
 
 [MIND 并行 4+2 的 Warmup 与 Cosine 五种子实验](SCHEDULE.md)
