@@ -1,0 +1,138 @@
+{
+  "starts": [
+    "2013-12-27",
+    "2014-03-07",
+    "2014-05-13"
+  ],
+  "periods": [
+    {
+      "targets": 100793,
+      "skipped": 37930,
+      "positives": 138723,
+      "items": 11477
+    },
+    {
+      "targets": 15954,
+      "skipped": 4012,
+      "positives": 19966,
+      "items": 11775
+    },
+    {
+      "targets": 16664,
+      "skipped": 3002,
+      "positives": 19666,
+      "items": 11959
+    },
+    {
+      "targets": 17525,
+      "skipped": 2622,
+      "positives": 20147,
+      "items": 12101
+    }
+  ],
+  "users": 22363,
+  "missing_text": 0,
+  "window": 20,
+  "coding": {
+    "pq": [
+      {
+        "n": 11477,
+        "added": 11477,
+        "bytes": 91816,
+        "semantic_shared": 0.6437222270628213,
+        "effective": [
+          256,
+          256,
+          256,
+          256
+        ]
+      },
+      {
+        "n": 11775,
+        "added": 298,
+        "bytes": 94200,
+        "semantic_shared": 0.6467091295116772,
+        "effective": [
+          256,
+          256,
+          256,
+          256
+        ]
+      },
+      {
+        "n": 11959,
+        "added": 184,
+        "bytes": 95672,
+        "semantic_shared": 0.6472949243247763,
+        "effective": [
+          256,
+          256,
+          256,
+          256
+        ]
+      },
+      {
+        "n": 12101,
+        "added": 142,
+        "bytes": 96808,
+        "semantic_shared": 0.6487893562515494,
+        "effective": [
+          256,
+          256,
+          256,
+          256
+        ]
+      }
+    ],
+    "rq": [
+      {
+        "n": 11477,
+        "added": 11477,
+        "bytes": 91816,
+        "semantic_shared": 0.10255293195085824,
+        "effective": [
+          256,
+          256,
+          256,
+          256
+        ]
+      },
+      {
+        "n": 11775,
+        "added": 298,
+        "bytes": 94200,
+        "semantic_shared": 0.10360934182590234,
+        "effective": [
+          256,
+          256,
+          256,
+          256
+        ]
+      },
+      {
+        "n": 11959,
+        "added": 184,
+        "bytes": 95672,
+        "semantic_shared": 0.10435655155113303,
+        "effective": [
+          256,
+          256,
+          256,
+          256
+        ]
+      },
+      {
+        "n": 12101,
+        "added": 142,
+        "bytes": 96808,
+        "semantic_shared": 0.10478472853483183,
+        "effective": [
+          256,
+          256,
+          256,
+          256
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+dataset,model,period,control,ft_minus_control_pp,lower95,upper95
+beauty,pq,2,frozen,0.03998,-0.00245,0.08241
+beauty,pq,2,retrain,-0.05287,-0.1022,-0.00354
+beauty,rq,2,frozen,0.09003,0.0546,0.12546
+beauty,rq,2,retrain,0.07474,0.0366,0.11288
+beauty,atomic,2,frozen,0.07288,0.02724,0.11853
+beauty,atomic,2,retrain,-0.00753,-0.06437,0.04932
+beauty,pq,3,frozen,0.08862,0.0341,0.14315
+beauty,pq,3,retrain,-0.22165,-0.29273,-0.15057
+beauty,rq,3,frozen,0.08498,0.04417,0.12578
+beauty,rq,3,retrain,-0.03983,-0.08742,0.00775
+beauty,atomic,3,frozen,0.08606,0.03592,0.13619
+beauty,atomic,3,retrain,-0.00237,-0.06162,0.05689

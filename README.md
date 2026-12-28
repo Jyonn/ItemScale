@@ -1,5 +1,7 @@
 # ItemScale
 
+[基础实验报告](BASELINE.md) · [MIND 全部指标](results/2026/mind-metrics.csv) · [Beauty 全部指标](results/2026/beauty-metrics.csv)
+
 以 TIGER 的语义 ID 和 T5 为基础，研究目录持续增长时，如何低成本地表示商品、唯一寻址，并从新交互中更新推荐模型。
 
 ## 一次预测

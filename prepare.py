@@ -1,10 +1,11 @@
 """Make four chronological windows. No item may be ranked before its first exposure."""
+
 import ast
 import gzip
 import json
 import sys
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from itertools import groupby
 from pathlib import Path
 
@@ -24,7 +25,9 @@ def mind(folder):
         t = datetime.strptime(stamp, "%m/%d/%Y %I:%M:%S %p")
         slate = [part.rsplit("-", 1) for part in shown.split()]
         assert all(y in ("0", "1") for _, y in slate)
-        events.append((t, user, [k for k, _ in slate], [k for k, y in slate if y == "1"]))
+        events.append(
+            (t, user, [k for k, _ in slate], [k for k, y in slate if y == "1"])
+        )
     dates = sorted({t.date() for t, *_ in events})
     assert len(dates) == 6
     return text, histories, events, [str(dates[i]) for i in (0, 2, 4)]
@@ -32,19 +35,28 @@ def mind(folder):
 
 def beauty(folder):
     events, text, items = [], {}, set()
-    for line in gzip.open(folder / "reviews_Beauty_5.json.gz", "rt"):
-        r = json.loads(line)
-        key = r["asin"]
-        items.add(key)
-        t = datetime.fromtimestamp(r["unixReviewTime"], timezone.utc)
-        events.append((t, r["reviewerID"], [key], [key]))
-    for line in gzip.open(folder / "meta_Beauty.json.gz", "rt"):
-        r = ast.literal_eval(line)
-        if r["asin"] in items:
-            cats = " ".join((r.get("categories") or [[]])[0])
-            text[r["asin"]] = " ".join([cats, r.get("brand", ""), r.get("title", ""), r.get("description", "")[:300]])
+    with gzip.open(folder / "reviews_Beauty_5.json.gz", "rt") as source:
+        for line in source:
+            r = json.loads(line)
+            key = r["asin"]
+            items.add(key)
+            t = datetime.fromtimestamp(r["unixReviewTime"], UTC)
+            events.append((t, r["reviewerID"], [key], [key]))
+    with gzip.open(folder / "meta_Beauty.json.gz", "rt") as source:
+        for line in source:
+            r = ast.literal_eval(line)
+            if r["asin"] in items:
+                cats = " ".join((r.get("categories") or [[]])[0])
+                text[r["asin"]] = " ".join(
+                    [
+                        cats,
+                        r.get("brand", ""),
+                        r.get("title", ""),
+                        r.get("description", "")[:300],
+                    ]
+                )
     times = sorted(t.date() for t, *_ in events)
-    return text, {}, events, [str(times[len(times)*i//10]) for i in (7, 8, 9)]
+    return text, {}, events, [str(times[len(times) * i // 10]) for i in (7, 8, 9)]
 
 
 def build(text, histories, events, cuts, out):
@@ -53,8 +65,8 @@ def build(text, histories, events, cuts, out):
     ids, users = {}, {}
     seq = defaultdict(list)
     out.mkdir(exist_ok=True, parents=True)
-    files = [(out/f"{i}.tsv").open("w") for i in range(4)]
-    info = [dict(targets=0, skipped=0, positives=0, items=0) for _ in files]
+    files = [(out / f"{i}.tsv").open("w") for i in range(4)]
+    info = [{"targets": 0, "skipped": 0, "positives": 0, "items": 0} for _ in files]
     group = 0
 
     def add(u, keys, period):
@@ -67,8 +79,16 @@ def build(text, histories, events, cuts, out):
         for k in keys:
             info[period]["positives"] += 1
             if past:
-                print(*past, *([-1]*(WINDOW-len(past))), ids[k], len(ids), uid, group,
-                      sep="\t", file=files[period])
+                print(
+                    *past,
+                    *([-1] * (WINDOW - len(past))),
+                    ids[k],
+                    len(ids),
+                    uid,
+                    group,
+                    sep="\t",
+                    file=files[period],
+                )
                 info[period]["targets"] += 1
             else:
                 info[period]["skipped"] += 1
@@ -81,7 +101,7 @@ def build(text, histories, events, cuts, out):
         for key in past:
             add(user, [key], 0)
     info[0]["items"] = len(ids)
-    for t, block in groupby(sorted(events, key=lambda e:e[0]), key=lambda e:e[0]):
+    for t, block in groupby(sorted(events, key=lambda e: e[0]), key=lambda e: e[0]):
         block = list(block)
         p = sum(str(t.date()) >= c for c in cuts)
         # Use exposures, never click labels, to admit MIND candidates.
@@ -96,9 +116,15 @@ def build(text, histories, events, cuts, out):
     for f in files:
         f.close()
     assert all(r["targets"] > 0 for r in info)
-    meta = dict(starts=cuts, periods=info, users=len(users), missing_text=len(ids.keys()-text.keys()), window=WINDOW)
-    (out/"meta.json").write_text(json.dumps(meta, indent=2))
-    with (out/"catalog.jsonl").open("w") as f:
+    meta = {
+        "starts": cuts,
+        "periods": info,
+        "users": len(users),
+        "missing_text": len(ids.keys() - text.keys()),
+        "window": WINDOW,
+    }
+    (out / "meta.json").write_text(json.dumps(meta, indent=2))
+    with (out / "catalog.jsonl").open("w") as f:
         for k in ids:
             print(json.dumps([k, text.get(k, "unknown")]), file=f)
     print(out, meta, flush=True)
@@ -106,5 +132,8 @@ def build(text, histories, events, cuts, out):
 
 if __name__ == "__main__":
     for name in sys.argv[1:] or ["mind", "beauty"]:
-        loader, path = {"mind":(mind, DATA/"MIND/train"), "beauty":(beauty, DATA/"Amazon")}[name]
-        build(*loader(path), Path("cache")/name)
+        loader, path = {
+            "mind": (mind, DATA / "MIND/train"),
+            "beauty": (beauty, DATA / "Amazon"),
+        }[name]
+        build(*loader(path), Path("cache") / name)

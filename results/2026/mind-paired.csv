@@ -1,0 +1,13 @@
+dataset,model,period,control,ft_minus_control_pp,lower95,upper95
+mind,pq,2,frozen,0.34662,0.31062,0.38261
+mind,pq,2,retrain,0.23728,0.20426,0.2703
+mind,rq,2,frozen,0.42104,0.38758,0.4545
+mind,rq,2,retrain,0.34576,0.3176,0.37391
+mind,atomic,2,frozen,0.73562,0.68647,0.78477
+mind,atomic,2,retrain,0.26948,0.23708,0.30188
+mind,pq,3,frozen,0.18338,0.16014,0.20663
+mind,pq,3,retrain,0.16418,0.14261,0.18574
+mind,rq,3,frozen,-0.03671,-0.04989,-0.02353
+mind,rq,3,retrain,-0.01907,-0.03287,-0.00527
+mind,atomic,3,frozen,0.08533,0.06641,0.10425
+mind,atomic,3,retrain,0.14292,0.11795,0.16789
