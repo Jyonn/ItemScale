@@ -51,6 +51,7 @@ def replay(ds):
                 if len(indices):
                     sample.update(indices[[0, len(indices) // 2, -1]].tolist())
             different = rank_diff = 0
+            set_diff = rechecks = fp32_diff = 0
             for idx in sorted(sample):
                 row = data[idx]
                 hist = torch.as_tensor(row[:w][row[:w] >= 0], device="cuda")[None, :]
@@ -87,6 +88,14 @@ def replay(ds):
                             model, trie, hist, torch.tensor([end], device="cuda"), 50
                         )[0][0].tolist()
                 different += int(expected != actual)
+                set_diff += int(set(expected) != set(actual))
+                if expected != actual and not parallel:
+                    rechecks += 1
+                    reference = independent(model, hist, live, 50)
+                    cached = search(
+                        model, trie, hist, torch.tensor([end], device="cuda"), 50
+                    )[0][0].tolist()
+                    fp32_diff += int(reference != cached)
                 rank = expected.index(target) + 1 if target in expected else 11
                 rank_diff += int(rank != min(11, int(record[idx])))
             yield {
@@ -96,6 +105,9 @@ def replay(ds):
                 "queries": len(sample),
                 "list_mismatches": different,
                 "rank_mismatches": rank_diff,
+                "set_mismatches": set_diff,
+                "fp32_rechecks": rechecks,
+                "fp32_list_mismatches": fp32_diff,
             }
 
 
