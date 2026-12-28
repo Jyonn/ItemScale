@@ -67,6 +67,36 @@ def load(ds, seed, name, p, strategy, source):
     return row, np.load(directory / f"{key}.npy")
 
 
+def item_gain(ids, scores):
+    # Each observed target receives equal weight, regardless of repeat clicks.
+    count = np.bincount(ids)
+    gain = np.bincount(ids, weights=(scores <= 10) / np.log2(1 + scores))
+    active = count > 0
+    return (gain[active] / count[active]).mean()
+
+
+def influence(y, ft, retrain):
+    # Average over matched seeds first, then leave out one target at a time.
+    def gain(r):
+        return (r <= 10) / np.log2(1 + r)
+
+    delta = (gain(np.stack(ft)) - gain(np.stack(retrain))).mean(0)
+    count = np.bincount(y)
+    active = np.flatnonzero(count)
+    assert len(active) > 1
+    part = np.bincount(y, weights=delta)
+    excluded = (delta.sum() - part[active]) / (len(y) - count[active])
+    largest = active[np.argmax(np.abs(excluded - delta.mean()))]
+    return {
+        "ndcg_delta": delta.mean(),
+        "min_leave_one_out": excluded.min(),
+        "max_leave_one_out": excluded.max(),
+        "influential_id": int(largest),
+        "events": int(count[largest]),
+        "contribution": part[largest] / len(y),
+    }
+
+
 def collect(ds, seeds, periods, tables):
     base = Path("cache") / ds
     meta = json.loads((base / "meta.json").read_text())
@@ -78,6 +108,8 @@ def collect(ds, seeds, periods, tables):
     stages = meta["periods"]
     limits = [s["items"] for s in stages]
     w = meta["window"]
+    with (base / "catalog.jsonl").open() as f:
+        catalog = [json.loads(line)[0] for line in f]
     for p in [1, *periods]:
         y, avail = np.loadtxt(
             base / f"{p}.tsv", dtype=np.int64, usecols=[w, w + 1], unpack=True
@@ -93,6 +125,7 @@ def collect(ds, seeds, periods, tables):
             if p > 1
             else {"all": np.ones(len(y), dtype=bool)}
         )
+        pairs = {name: {"ft": [], "retrain": []} for name in MODELS}
         for seed in seeds:
             for name in MODELS:
                 for strategy in ("base",) if p == 1 else ("skip", "ft", "retrain"):
@@ -101,6 +134,8 @@ def collect(ds, seeds, periods, tables):
                     )
                     assert r.shape == y.shape and ((r > 0) & (r <= avail)).all()
                     assert metrics(r) == row["all"]
+                    if strategy in pairs[name]:
+                        pairs[name][strategy].append(r)
                     new = y >= limits[p - 1]
                     assert (
                         metrics(r[new]) == row["new"] and metrics(r[~new]) == row["old"]
@@ -151,8 +186,21 @@ def collect(ds, seeds, periods, tables):
                                 "distinct_targets": len(np.unique(ids)),
                                 "distinct_hits": len(freq),
                                 "most_hits_one_item": int(freq.max(initial=0)),
+                                "item_ndcg10": item_gain(ids, scores),
                             }
                         )
+        if p > 1:
+            for name in MODELS:
+                result = influence(y, **pairs[name])
+                tables["influence"].append(
+                    {
+                        "dataset": ds,
+                        "period": p,
+                        "model": name,
+                        "item": catalog[result.pop("influential_id")],
+                        **result,
+                    }
+                )
 
 
 def summarize(rows):
@@ -186,6 +234,7 @@ def summarize(rows):
                         "hits",
                         "distinct_hits",
                         "most_hits_one_item",
+                        "item_ndcg10",
                     )
                 },
             }
@@ -218,7 +267,9 @@ if __name__ == "__main__":
     )
     parser.add_argument("--seeds", type=int, choices=SEEDS, nargs="+", default=SEEDS)
     args = parser.parse_args()
-    tables = {key: [] for key in ("metrics", "training", "summary", "paired")}
+    tables = {
+        key: [] for key in ("metrics", "training", "summary", "paired", "influence")
+    }
     collect("mind", args.seeds, args.periods, tables)
     collect("beauty", SEEDS[:1], args.periods, tables)
     for row in summarize(tables["metrics"]):
