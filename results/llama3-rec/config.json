@@ -1,0 +1,23 @@
+{
+  "training": {
+    "seed": 2026,
+    "width": 128,
+    "batch": 256,
+    "epochs": 3,
+    "ft_epochs": 1,
+    "lr": 0.001,
+    "ft_lr": 0.0003
+  },
+  "quantizers": {
+    "mind": {
+      "epoch": 34,
+      "code_sha256": "4f74b9e52d09332e581f083a8baa8c4a9a5aa7c071f8151da52b72d5626b8131",
+      "source": "runs/llama3/mind/rqvae/ema-reset/coll-codes.pt"
+    },
+    "beauty": {
+      "epoch": 43,
+      "code_sha256": "fbf9b11fd5aa2828f4e29e72dcedb7ef17c215462993df86ecf14d755249568a",
+      "source": "runs/llama3/beauty/rqvae/ema-reset/coll-codes.pt"
+    }
+  }
+}
