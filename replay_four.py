@@ -60,7 +60,8 @@ def replay(ds, names=ARMS):
                 ids = hist.clamp_min(0)
                 if not model.atomic:
                     ids = (
-                        model.codes[ids].long() + torch.arange(8, device="cuda") * K
+                        model.codes[ids].long()
+                        + torch.arange(model.stride, device="cuda") * K
                     ).flatten(1)
                 emb = model.t5.embed_tokens
                 with torch.autocast("cuda", dtype=torch.bfloat16):
@@ -86,7 +87,7 @@ def replay(ds, names=ARMS):
                     scores = logits
                 else:
                     scores = torch.zeros((len(data), end), device="cuda")
-                    for j in range(8):
+                    for j in range(model.stride):
                         scores += logits[:, j * K + model.codes[:end, j].long()]
                 scores.masked_fill_(
                     torch.arange(end, device="cuda")[None, :] >= data[:, w + 1, None],

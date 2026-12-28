@@ -17,6 +17,7 @@ OUT = Path("runs/four")
 REC, ALIGN = 0, 1
 # objective, alignment weight, permute semantic rows
 VARIANTS = {
+    "rq4plus1": ("item", 0.0, False),
     "atomic-rec": ("atomic", 0.0, False),
     "token": ("token", 0.0, False),
     "item": ("item", 0.0, False),
@@ -26,6 +27,22 @@ VARIANTS = {
     "item-align": ("item", 0.2, False),
     "mixed-align": ("mixed", 0.2, False),
 }
+
+
+def collision_suffix(semantic):
+    """Assign a per-RQ-tuple ordinal in append order, never by future group size."""
+    if semantic.ndim != 2 or semantic.shape[1] != 4 or semantic.dtype != torch.uint8:
+        raise ValueError("Expected four uint8 RQ codes per item")
+    counts = {}
+    digits = []
+    for row in semantic.tolist():
+        key = tuple(row)
+        digit = counts.get(key, 0)
+        if digit >= K:
+            raise OverflowError(f"RQ tuple {key} exhausted all {K} suffixes")
+        digits.append(digit)
+        counts[key] = digit + 1
+    return torch.cat([semantic, semantic.new_tensor(digits)[:, None]], dim=1)
 
 
 def shuffle_semantics(codes, limits, seed):
@@ -41,6 +58,8 @@ class MultiTiger(ParallelTiger):
     def __init__(self, codes, *, n_items, objective, alpha, width=128, layers=4):
         super().__init__(codes, n_items=n_items, width=width, layers=layers)
         assert self.atomic == (objective == "atomic") and (not self.atomic or not alpha)
+        if alpha and self.stride != 8:
+            raise ValueError("Address alignment requires four address codes")
         self.objective, self.alpha = objective, alpha
         # These two trainable start markers are never output candidates.
         self.task_ids = nn.Embedding(2, width)
@@ -124,6 +143,10 @@ def setup(ds, variant, limits):
     codes = source = None
     if objective != "atomic":
         codes, source = best_rqvae(Path("cache") / ds, limits, "loss")
+        if variant == "rq4plus1":
+            codes = collision_suffix(codes[:, :4])
+            source["sid_sha256"] = hashlib.sha256(codes.numpy().tobytes()).hexdigest()
+            opts.suffix = "same-prefix-admission-ordinal"
         if shuffled:
             codes = shuffle_semantics(codes, limits, opts.seed)
             source["permuted_sha256"] = hashlib.sha256(

@@ -11,7 +11,7 @@ from multitask import OUT, VARIANTS
 from rec_report import CONFIG, metrics
 from report import paired
 
-ARMS = ("atomic", "rqvae-loss", *VARIANTS)
+ARMS = ("atomic", "rqvae-loss", *(k for k in VARIANTS if k != "rq4plus1"))
 CONTRASTS = [
     ("atomic-rec", "atomic"),
     ("token", "rqvae-loss"),
@@ -19,6 +19,7 @@ CONTRASTS = [
     ("mixed", "token"),
     ("mixed", "item"),
     ("item", "shuffled"),
+    ("rq4plus1", "item"),
     *[(m + "-align", m) for m in ["token", "item", "mixed"]],
     *[(m, "atomic-rec") for m in VARIANTS if m != "atomic-rec"],
 ]
