@@ -1,5 +1,7 @@
 # ItemScale
 
+[新品入库对齐与 MIND 五种子排名分析](ARRIVAL.md)
+
 [四层模型、商品级损失与地址对齐实验](MULTITASK.md)
 
 [4+4 推荐实验 · 最低 loss 和最低 coll](CHECKPOINTS.md)
