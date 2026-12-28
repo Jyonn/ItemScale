@@ -31,6 +31,18 @@ def independent(model, hist, first, width):
                 [base.expand(len(beam), -1), suffix + model.offset[:j]], dim=1
             )
             h = model.task_hidden(tokens, REC)[:, -1]
+            if j == 4 and model.mode == "conditional":
+                # Rebuild the candidate list from visible item IDs. Normalize
+                # each SID separately without calling the model's group head.
+                logits = F.linear(h * model.scale, w).float()
+                ranked = []
+                for i, (prefix, prior) in enumerate(beam):
+                    ids = first[prefix]
+                    tokens = model.codes[ids, 4:].long() + model.offset[4:]
+                    scores = logits[i, tokens].sum(1).log_softmax(0) + float(prior)
+                    ranked.extend(zip(ids, scores.tolist(), strict=True))
+                ranked.sort(key=lambda pair: (-pair[1], pair[0]))
+                return [idx for idx, _ in ranked[:10]]
             if j == 0:
                 aid = F.linear(h * model.scale, w[1024:]).float().log_softmax(-1)
             lp = (
