@@ -118,8 +118,8 @@ def alignment(model, first, end):
     return {"acc": float(match.float().mean()), "exact": int(match.all(1).sum())}
 
 
-def experiment(ds, arm, stops, train, test, limits):
-    dest = BASE / ds / arm
+def experiment(ds, arm, stops, train, test, limits, *, address=None):
+    dest = (address.root if address else BASE) / ds / arm
     dest.mkdir(parents=True, exist_ok=True)
     opts, src, fresh = setup(ds, "item-align", limits)
     model = fresh()
@@ -132,29 +132,40 @@ def experiment(ds, arm, stops, train, test, limits):
     )
     assert missing == ["align_head.weight"] and not extra
     model.alpha = 0.0  # normal period-end fine-tuning is Item CE only
-    torch.manual_seed(2026)
-    opt = optimizer(model, INIT_LR)
-    for ids in torch.randperm(limits[0], device="cuda").split(opts.batch):
-        adapt(model, opt, ids)
-    del opt
-    lr = RATES[arm]
+    if address:
+        initial = address.initialize(ds, model, limits[0], opts.batch)
+        lr = address.lr
+    else:
+        torch.manual_seed(2026)
+        opt = optimizer(model, INIT_LR)
+        for ids in torch.randperm(limits[0], device="cuda").split(opts.batch):
+            adapt(model, opt, ids)
+        del opt
+        lr = RATES[arm]
     logs = []
     for p in (1, 2, 3):
         old, end = limits[p - 1 : p + 1]
         data = test[p]
         visible = data[:, WINDOW + 1].cpu().numpy()
         plan = list(schedule(old, end, stops[p - 1], visible))
-        opt = optimizer(model, lr) if lr else None
+        opt = (
+            (address.updater(model, lr) if address else optimizer(model, lr))
+            if lr
+            else None
+        )
         torch.manual_seed(10000 + p)
         print(ds, arm, p, len(plan) - 1, "arrival batches", flush=True)
         losses = []
         ranks = []
         for a, b, i, j in plan:
             if b > a and opt is not None:
-                losses.append(adapt(model, opt, slice(a, b)))
+                ids = slice(a, b)
+                losses.append(opt.step(ids) if address else adapt(model, opt, ids))
             for x in data[i:j].split(opts.batch):
                 if len(x):
                     ranks.append(rank_block(model, x, b))
+        if address and opt is not None:
+            audit = opt.finish(old)
         del opt
         rank = torch.cat(ranks).cpu().numpy()
         assert rank.shape == visible.shape and np.all((rank >= 1) & (rank <= visible))
@@ -178,6 +189,8 @@ def experiment(ds, arm, stops, train, test, limits):
             "new": metrics(rank[new]),
             "existing": metrics(rank[~new]),
         }
+        if address:
+            row.update(initial=initial, freeze=audit if lr else None)
         assert all(torch.isfinite(t).all().item() for t in model.parameters())
         torch.save(model.state_dict(), dest / f"p{p}.pt")
         if p < 3:

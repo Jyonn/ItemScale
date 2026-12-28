@@ -50,8 +50,10 @@ class MultiTiger(ParallelTiger):
         self.aux_step = 0
 
     def task_hidden(self, tokens, task):
-        x = self.t5.embed_tokens(tokens)
-        prefix = self.task_ids.weight[task].view(1, 1, -1).expand(len(tokens), 1, -1)
+        return self.from_embeddings(self.t5.embed_tokens(tokens), task)
+
+    def from_embeddings(self, x, task):
+        prefix = self.task_ids.weight[task].view(1, 1, -1).expand(len(x), 1, -1)
         return self.t5(
             inputs_embeds=torch.cat([prefix, x], dim=1), use_cache=False
         ).last_hidden_state
@@ -64,7 +66,10 @@ class MultiTiger(ParallelTiger):
     def align_logits(self, addresses):
         assert addresses.shape[1] == 4
         tokens = addresses.long() + self.offset[4:]
-        h = self.task_hidden(tokens, ALIGN)[:, -1]
+        return self.align_embeddings(self.t5.embed_tokens(tokens))
+
+    def align_embeddings(self, embeddings):
+        h = self.from_embeddings(embeddings, ALIGN)[:, -1]
         # Dedicated projection, tied to the semantic rows of the recommendation head.
         return F.linear(
             self.align_head(h) * self.scale, self.t5.embed_tokens.weight[: 4 * K]
