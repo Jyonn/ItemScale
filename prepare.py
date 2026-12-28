@@ -59,7 +59,7 @@ def beauty(folder):
     return text, {}, events, [str(times[len(times) * i // 10]) for i in (7, 8, 9)]
 
 
-def build(text, histories, events, cuts, out):
+def build(text, histories, events, cuts, out, *, timestamps=None):
     # Rows [past (right padded, -1), target, available catalog size, user, group].
     # A group contains simultaneous positives sharing the same prefix.
     ids, users = {}, {}
@@ -110,8 +110,11 @@ def build(text, histories, events, cuts, out):
         clicks = defaultdict(list)
         for _, user, _, keys in block:
             clicks[user].extend(keys)
+        before = info[p]["targets"]
         for u, keys in clicks.items():
             add(u, keys, p)
+        if timestamps is not None and p:
+            timestamps[p].extend([t] * (info[p]["targets"] - before))
         info[p]["items"] = len(ids)
     for f in files:
         f.close()
