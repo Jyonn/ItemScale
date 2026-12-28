@@ -90,7 +90,7 @@ def adapt(model, opt, indices):
     model.train()
     opt.zero_grad(set_to_none=True)
     codes = model.codes[indices]
-    with torch.autocast("cuda", dtype=torch.bfloat16):
+    with torch.autocast("cuda", dtype=torch.bfloat16, enabled=model.codes.is_cuda):
         pred = model.align_logits(codes[:, 4:])
         loss = F.cross_entropy(pred.flatten(0, 1), codes[:, :4].long().flatten())
     loss.backward()
@@ -102,7 +102,7 @@ def adapt(model, opt, indices):
 @torch.no_grad()
 def rank_block(model, x, limit):
     model.eval()
-    with torch.autocast("cuda", dtype=torch.bfloat16):
+    with torch.autocast("cuda", dtype=torch.bfloat16, enabled=model.codes.is_cuda):
         return model.ranks(x[:, :WINDOW], x[:, WINDOW], x[:, WINDOW + 1], limit)
 
 
@@ -110,7 +110,7 @@ def rank_block(model, x, limit):
 def alignment(model, first, end):
     model.eval()
     codes = model.codes[first:end]
-    with torch.autocast("cuda", dtype=torch.bfloat16):
+    with torch.autocast("cuda", dtype=torch.bfloat16, enabled=model.codes.is_cuda):
         pred = torch.cat(
             [model.align_logits(c[:, 4:]).argmax(-1) for c in codes.split(1024)]
         )

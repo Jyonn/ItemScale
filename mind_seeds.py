@@ -10,7 +10,7 @@ from arrival import BASE
 from multitask import setup
 from run import evaluate, fit, read_data
 
-SEEDS = (2026, 2027, 2028)
+SEEDS = (2026, 2027, 2028, 2029, 2030)
 MODELS = ("item", "atomic-rec")
 
 
