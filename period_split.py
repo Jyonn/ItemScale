@@ -1,6 +1,7 @@
 """Recover exact event times by replaying the original datasets without modifying caches."""
 
 import hashlib
+import itertools
 import json
 import tempfile
 from pathlib import Path
@@ -12,7 +13,7 @@ ROOT = Path("runs/period")
 
 def cutoff(times):
     """Nearest to 20% by eligible event count. Break ties in favor of earlier cuts."""
-    if any(a > b for a, b in zip(times, times[1:])):
+    if any(a > b for a, b in itertools.pairwise(times)):
         raise ValueError("timestamps out of order")
     return min(
         (k for k in range(1, len(times)) if times[k - 1] < times[k]),
