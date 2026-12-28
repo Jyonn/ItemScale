@@ -1,6 +1,7 @@
 """Paired rolling tests, active-row checks, and stable full-sort replay."""
 
 import argparse
+import csv
 import json
 from pathlib import Path
 
@@ -255,6 +256,27 @@ def dataset(ds, rows, pairs, updates, sharing):
                 )
 
 
+def validate_curve(path, epochs):
+    with path.open() as stream:
+        curve = list(csv.DictReader(stream))
+    lookup = {(r["dataset"], int(r["epoch"])): r for r in curve}
+    assert len(lookup) == len(curve) == 62
+    for ds in ["beauty", "mind"]:
+        for i in range(31):
+            r = lookup[ds, i]
+            assert int(r["steps"]) == i * (
+                (int(r["items"]) + CONFIG["batch"] - 1) // CONFIG["batch"]
+            )
+            assert np.isfinite(float(r["eval_ce"]))
+    for row in epochs:
+        if row["period"] == 0:
+            ref = lookup[row["dataset"], row["epoch"]]
+            assert (
+                float(ref["slot_acc"]) == row["slot_acc"]
+                and int(ref["exact"]) == row["exact"]
+            )
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--output", type=Path, default=Path("results/address"))
@@ -271,13 +293,16 @@ if __name__ == "__main__":
                 baselines=("atomic-rec", "item"),
             )
         )
+    epochs = [row for ds in ("beauty", "mind") for row in trace_rows(ds)]
+    if (out / "history_curve.csv").exists():
+        validate_curve(out / "history_curve.csv", epochs)
     for file, values in [
         ("metrics", rows),
         ("paired", pairs),
         ("updates", updates),
         ("audit", audit),
         ("sharing", sharing),
-        ("epochs", [row for ds in ("beauty", "mind") for row in trace_rows(ds)]),
+        ("epochs", epochs),
     ]:
         export(out / f"{file}.csv", values)
     print(

@@ -4,13 +4,31 @@ import numpy as np
 import torch
 from torch.nn import functional as F
 
+from address_curve import measure
 from address_only import AddressOnly, N, Plan
 from address_report import overlap
+from arrival import alignment
 from encode import address
 from multitask import MultiTiger
 
 
 class Freeze(unittest.TestCase):
+    def test_eval_only_history(self):
+        model = MultiTiger(
+            torch.randint(0, 256, (15, 8), dtype=torch.uint8),
+            n_items=15,
+            width=32,
+            objective="item",
+            alpha=0.2,
+        )
+        before = measure(model, 9)
+        model.codes[9:] = 0
+        self.assertEqual(before, measure(model, 9))
+        self.assertEqual(before["slot_acc"], alignment(model, 0, 9)["acc"])
+        self.assertAlmostEqual(
+            before["slot_acc"], sum(before[f"s{i}"] for i in range(1, 5)) / 4
+        )
+
     def test_revisit_current_batch_only(self):
         from unittest.mock import Mock, call
 

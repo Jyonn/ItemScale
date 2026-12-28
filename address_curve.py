@@ -7,7 +7,7 @@ from pathlib import Path
 import torch
 from torch.nn import functional as F
 
-from address_only import ROOT, AddressOnly
+from address_only import AddressOnly
 from arrival import INIT_LR
 from four_report import export
 from multitask import OUT, setup
@@ -74,11 +74,6 @@ def fit_curve(ds):
     log = opt.finish(0)
     assert log["steps"] == 30 * ((count + opts.batch - 1) // opts.batch)
     assert log["touched"] == 1024
-    check = json.loads((ROOT / ds / "strict-e3" / "summary.json").read_text())[0][
-        "initial"
-    ]["trace"]
-    for i, t in enumerate(check, 1):
-        assert t["acc"] == rows[i]["slot_acc"] and t["exact"] == rows[i]["exact"]
     return rows
 
 
