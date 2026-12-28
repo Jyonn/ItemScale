@@ -9,9 +9,11 @@ import numpy as np
 from ar_train import MODES, ROOT
 from arrival_report import baseline
 from four_report import export
-from multitask import OUT
+from multitask import OUT, collision_suffix
 from rec_report import CONFIG, metrics
 from report import paired
+from run import best_rqvae
+from suffix_report import categories
 
 WIDTHS = (20, 50)
 CONTROLS = ("atomic-rec", "item", "rq4plus1", "parallel-token")
@@ -24,6 +26,9 @@ def summarize(ds, tables):
     base = Path("cache") / ds
     meta = json.loads((base / "meta.json").read_text())
     w = meta["window"]
+    raw, _ = best_rqvae(base, [s["items"] for s in meta["periods"]], "loss")
+    rq = [bytes(c) for c in raw[:, :4].tolist()]
+    suffix = collision_suffix(raw[:, :4])[:, 4].numpy()
     q = json.loads(
         (OUT / ds / str(CONFIG["seed"]) / "rq4plus1/p1-base.json").read_text()
     )["quantizer"]
@@ -55,6 +60,7 @@ def summarize(ds, tables):
             base / f"{p}.tsv", dtype=np.int64, usecols=[w, w + 1, w + 2], unpack=True
         )
         d = {"target": y, "user": user, "new": y >= old}
+        d["category"] = categories(rq, suffix, y, visible)
         assert np.all(y < visible)
         for name in CONTROLS:
             if name == "parallel-token":
@@ -87,7 +93,16 @@ def summarize(ds, tables):
         periods.append(d)
     pool = {k: np.concatenate([d[k] for d in periods]) for k in periods[0]}
     for p, d in zip([1, 2, 3, "pool"], [*periods, pool], strict=True):
-        for g, mask in [("all", slice(None)), ("new", d["new"]), ("old", ~d["new"])]:
+        for g, mask in [
+            ("all", slice(None)),
+            ("new", d["new"]),
+            ("old", ~d["new"]),
+            ("unique", d["category"] == 0),
+            ("first", d["category"] == 1),
+            ("later", d["category"] == 2),
+        ]:
+            if not isinstance(mask, slice) and not mask.any():
+                continue
             base_row = {"dataset": ds, "period": p, "group": g}
             y = d["target"][mask]
             for name in [
@@ -119,6 +134,8 @@ def summarize(ds, tables):
                             "top10": int((r <= 10).sum()),
                         }
                     )
+            if g not in ("all", "new", "old"):
+                continue
             for a, b in PAIRS:
                 x, z = d[a][mask], d[b][mask]
                 delta, lo, hi = paired(x, z, d["user"][mask])
