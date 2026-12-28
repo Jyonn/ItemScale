@@ -167,8 +167,6 @@ def run(args):
 
 
 def run_variant(args, variant, train, test, limits, root, device):
-    out = Path(args.out) / args.dataset / str(args.seed) / variant
-    out.mkdir(parents=True, exist_ok=True)
     codes = source = None
     if variant in ("rqvae-coll", "rqvae-loss"):
         codes, source = best_rqvae(root, limits, variant.removeprefix("rqvae-"))
@@ -177,7 +175,19 @@ def run_variant(args, variant, train, test, limits, root, device):
 
     def fresh():
         torch.manual_seed(args.seed)
-        return ParallelTiger(codes, n_items=limits[-1], width=args.width).to(device)
+        return ParallelTiger(
+            codes,
+            n_items=limits[-1],
+            width=args.width,
+            layers=getattr(args, "layers", 2),
+        ).to(device)
+
+    rolling(args, variant, train, test, limits, device, fresh, source)
+
+
+def rolling(args, variant, train, test, limits, device, fresh, source):
+    out = Path(args.out) / args.dataset / str(args.seed) / variant
+    out.mkdir(parents=True, exist_ok=True)
 
     def measure(model, stage, strategy, stats):
         key = f"p{stage}-{strategy}"
@@ -251,6 +261,7 @@ if __name__ == "__main__":
     )
     ap.add_argument("--seed", type=int, default=2026)
     ap.add_argument("--width", type=int, default=128)
+    ap.add_argument("--layers", type=int, default=2)
     ap.add_argument("--batch", type=int, default=256)
     ap.add_argument("--epochs", type=int, default=3)
     ap.add_argument("--ft-epochs", type=int, default=1)
