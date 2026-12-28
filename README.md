@@ -1,5 +1,7 @@
 # ItemScale
 
+[动态更新 · 逐期微调、跳过更新与累计重训](DYNAMIC.md)
+
 [MIND 并行 4+2 的 Warmup 与 Cosine 五种子实验](SCHEDULE.md)
 
 [两位 1024 的 AID、条件双头与 MIND 五种子复验](CONDITIONAL.md)
