@@ -1,0 +1,94 @@
+{
+  "mind": {
+    "model": "meta-llama/Meta-Llama-3-8B",
+    "width": 4096,
+    "items": 51282,
+    "catalog_sha": "7c61609a09b816c62a7cbe1dd3acc0031bcde3ce49ed3cbc87f40a2fb5eac22b",
+    "pooling": "last_nonpadding_token",
+    "max_length": 96,
+    "batch_size": 96,
+    "weights_sha256": [
+      "f2c144103072514542e327fa8080bd375cb300f2d453fba9ca3aea81d0d4cf33",
+      "d9eee5f23d94405d90b7e9ff88b9443fee42f8528a658f54214c2aba7530d80c",
+      "4b8fbc5e113f69768dd8de84661ea20af8a32b734a9976144b4236c447b40ccc",
+      "5dc34e6bdf2da9e35f0d93b5c333c870f3677dc43dc3a91ea3a8ad28a1fe1acb"
+    ],
+    "tokenizer_sha256": "e134af98b985517b4f068e3755ae90d4e9cd2d45d328325dc503f1c6b2d06cc7",
+    "duplicates": {
+      "H": {
+        "items": 33195,
+        "same_embedding": 431,
+        "same_tokens": 431,
+        "excess_tokens": 240,
+        "same_text": 429
+      },
+      "P1": {
+        "items": 37797,
+        "same_embedding": 542,
+        "same_tokens": 542,
+        "excess_tokens": 301,
+        "same_text": 540
+      },
+      "P2": {
+        "items": 44631,
+        "same_embedding": 731,
+        "same_tokens": 731,
+        "excess_tokens": 415,
+        "same_text": 727
+      },
+      "P3": {
+        "items": 51282,
+        "same_embedding": 890,
+        "same_tokens": 890,
+        "excess_tokens": 509,
+        "same_text": 884
+      }
+    }
+  },
+  "beauty": {
+    "model": "meta-llama/Meta-Llama-3-8B",
+    "width": 4096,
+    "items": 12101,
+    "catalog_sha": "065ea18f65d0bd19b6fc89a978a00aa156488ef8788991d2ba33daa78cfd9bf0",
+    "pooling": "last_nonpadding_token",
+    "max_length": 96,
+    "batch_size": 96,
+    "weights_sha256": [
+      "f2c144103072514542e327fa8080bd375cb300f2d453fba9ca3aea81d0d4cf33",
+      "d9eee5f23d94405d90b7e9ff88b9443fee42f8528a658f54214c2aba7530d80c",
+      "4b8fbc5e113f69768dd8de84661ea20af8a32b734a9976144b4236c447b40ccc",
+      "5dc34e6bdf2da9e35f0d93b5c333c870f3677dc43dc3a91ea3a8ad28a1fe1acb"
+    ],
+    "tokenizer_sha256": "e134af98b985517b4f068e3755ae90d4e9cd2d45d328325dc503f1c6b2d06cc7",
+    "duplicates": {
+      "H": {
+        "items": 11477,
+        "same_embedding": 11,
+        "same_tokens": 11,
+        "excess_tokens": 6,
+        "same_text": 11
+      },
+      "P1": {
+        "items": 11775,
+        "same_embedding": 11,
+        "same_tokens": 11,
+        "excess_tokens": 6,
+        "same_text": 11
+      },
+      "P2": {
+        "items": 11959,
+        "same_embedding": 13,
+        "same_tokens": 13,
+        "excess_tokens": 7,
+        "same_text": 11
+      },
+      "P3": {
+        "items": 12101,
+        "same_embedding": 13,
+        "same_tokens": 13,
+        "excess_tokens": 7,
+        "same_text": 11
+      }
+    }
+  }
+}

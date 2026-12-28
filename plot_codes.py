@@ -2,6 +2,7 @@
 
 import csv
 from html import escape
+from math import ceil
 from pathlib import Path
 
 ROOT = Path("results/llama3")
@@ -14,10 +15,11 @@ RUST = "#a34422"
 def render():
     with (ROOT / "metrics.csv").open() as f:
         rows = list(csv.DictReader(f))
-    labels = {"mind": "MIND · 33,195 → 51,282", "beauty": "Beauty · 11,477 → 12,101"}
+    limit = max(5, 5 * ceil(max(float(row["shared"]) for row in rows) * 20))
+    labels = {"mind": "MIND", "beauty": "Beauty"}
     svg = [
-        '<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="994" viewBox="0 0 1060 994">',
-        '<rect width="1060" height="994" fill="#ffffff"/>',
+        '<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="994" viewBox="0 0 1140 994">',
+        '<rect width="1140" height="994" fill="#ffffff"/>',
         '<g font-family="Inter, Arial, PingFang SC, Microsoft YaHei, sans-serif" style="font-variant-numeric:tabular-nums">',
     ]
 
@@ -41,11 +43,19 @@ def render():
     )
     for index, (ds, title) in enumerate(labels.items()):
         top = 110 + index * 400
-        text(28, top + 10, title, 20, weight=600)
+        counts = {r["window"]: int(r["items"]) for r in rows if r["dataset"] == ds}
+        text(
+            28,
+            top + 10,
+            f"{title} · {counts['H']:,} → {counts['P3']:,}",
+            20,
+            weight=600,
+        )
         text(358, top + 10, "History 有效码字数", 16, TEAL, 600)
-        text(694, top + 10, "共用完整语义码的商品占比", 16, RUST, 600)
+        text(694, top + 10, "碰撞率 coll", 16, INK, 600)
+        text(924, top + 10, "共享率", 16, RUST, 600)
         for col, name in zip(
-            [28, 131, 241, 308, 382, 456, 530, 604, 694, 856],
+            [28, 131, 241, 308, 382, 456, 530, 604, 694, 798, 924, 1028],
             [
                 "模型",
                 "配方",
@@ -55,6 +65,8 @@ def render():
                 "第 2 位",
                 "第 3 位",
                 "第 4 位",
+                "History",
+                "P3 期末",
                 "History",
                 "P3 期末",
             ],
@@ -80,7 +92,7 @@ def render():
             )
             y = top + 65 + j * 39
             if j % 2 == 0:
-                rect(28, y - 17, 1000, 1, "#dce3e9", 0)
+                rect(28, y - 17, 1084, 1, "#dce3e9", 0)
                 text(28, y + 9, row["kind"][:2].upper() + "-VAE", 15, weight=600)
                 text(
                     131,
@@ -104,16 +116,22 @@ def render():
                     500,
                     "middle",
                 )
-            for x, r in [(694, row), (856, after)]:
-                p = float(r["shared"]) * 100
-                rect(x, y + 14, 142, 4, "#eee7e2", 2)
-                rect(x, y + 14, 142 * p / 100, 4, RUST, 1)
-                text(x, y + 6, f"{p:.2f}%", 16, RUST, 600)
+            for x, r in [(694, row), (798, after)]:
+                for dx, key, color in [(0, "coll", INK), (230, "shared", RUST)]:
+                    p = float(r[key]) * 100
+                    assert 0 <= p <= limit
+                    rect(x + dx, y + 14, 80, 4, "#eee7e2", 2)
+                    rect(x + dx, y + 14, 80 * p / limit, 4, color, 1)
+                    text(x + dx, y + 6, f"{p:.2f}%", 16, color, 600)
     text(
         28, 935, "绿色越深，使用越均匀。有效码字数按困惑度计算，最高为 256。", 15, TEAL
     )
     text(
-        28, 964, "橙色条从 0% 到 100%。碰撞只统计前四位语义码，未计入地址码。", 15, RUST
+        28,
+        964,
+        f"条形刻度为 0% 到 {limit}%。若 3 件商品共用同一组四位语义码，碰撞率计 2 件，共享率计 3 件。",
+        15,
+        RUST,
     )
     svg.append("</g></svg>")
     (ROOT / "codebooks.svg").write_text("\n".join(svg) + "\n")

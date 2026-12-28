@@ -1,0 +1,642 @@
+{
+  "mind-pqvae-sinkhorn": {
+    "dataset": "mind",
+    "kind": "pqvae",
+    "recipe": "sinkhorn",
+    "model": {
+      "latent_dim": 32,
+      "codebook_size": 256,
+      "reconstruction_loss": "mse",
+      "encoder": "mlp",
+      "encoder_config": {
+        "hidden_dims": [
+          2048,
+          1024,
+          256,
+          64
+        ],
+        "activation": "relu"
+      },
+      "decoder": "mlp",
+      "decoder_config": {
+        "hidden_dims": [
+          256,
+          1024,
+          2048,
+          4096
+        ],
+        "activation": "relu"
+      },
+      "kmeans_init": true,
+      "kmeans_iters": 100,
+      "commitment_weight": 0.25,
+      "codebook_weight": 1.0,
+      "use_ema_codebook": true,
+      "ema_decay": 0.99,
+      "ema_epsilon": 1e-05,
+      "dead_code_reset": false,
+      "dead_code_threshold": 0,
+      "assignment_strategy": "sinkhorn",
+      "sinkhorn_epsilon": [
+        0.0,
+        0.0,
+        0.0,
+        0.003
+      ],
+      "sinkhorn_iters": 50,
+      "num_codebooks": 4
+    },
+    "training": {
+      "output_dir": "artifacts/train-autoencoder",
+      "epochs": 0,
+      "patience": 100,
+      "learning_rate": 0.001,
+      "optimizer_name": "adamw",
+      "weight_decay": 0.0,
+      "lr_scheduler_type": "none",
+      "warmup_epochs": 0,
+      "grad_clip_norm": null,
+      "batch_size": 2048,
+      "full_dataset_as_splits": true,
+      "device": "auto",
+      "seed": 2024,
+      "save_best_by": [
+        "loss",
+        "coll"
+      ],
+      "display_metrics": {},
+      "log_memory": false,
+      "show_only_best_epochs": true,
+      "advice": false
+    },
+    "transform": "History mean and global centered RMS",
+    "initialization_items": 8192,
+    "selection": "full History, nearest assignment, every epoch",
+    "limits": [
+      33195,
+      37797,
+      44631,
+      51282
+    ]
+  },
+  "mind-pqvae-ema-reset": {
+    "dataset": "mind",
+    "kind": "pqvae",
+    "recipe": "ema-reset",
+    "model": {
+      "latent_dim": 32,
+      "codebook_size": 256,
+      "reconstruction_loss": "mse",
+      "encoder": "mlp",
+      "encoder_config": {
+        "hidden_dims": [
+          2048,
+          1024,
+          256,
+          64
+        ],
+        "activation": "relu"
+      },
+      "decoder": "mlp",
+      "decoder_config": {
+        "hidden_dims": [
+          256,
+          1024,
+          2048,
+          4096
+        ],
+        "activation": "relu"
+      },
+      "kmeans_init": true,
+      "kmeans_iters": 100,
+      "commitment_weight": 0.25,
+      "codebook_weight": 1.0,
+      "use_ema_codebook": true,
+      "ema_decay": 0.95,
+      "ema_epsilon": 1e-05,
+      "dead_code_reset": true,
+      "dead_code_threshold": 0,
+      "assignment_strategy": "nearest",
+      "sinkhorn_epsilon": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "sinkhorn_iters": 50,
+      "num_codebooks": 4
+    },
+    "training": {
+      "output_dir": "artifacts/train-autoencoder",
+      "epochs": 0,
+      "patience": 100,
+      "learning_rate": 0.001,
+      "optimizer_name": "adamw",
+      "weight_decay": 0.0,
+      "lr_scheduler_type": "none",
+      "warmup_epochs": 0,
+      "grad_clip_norm": null,
+      "batch_size": 2048,
+      "full_dataset_as_splits": true,
+      "device": "auto",
+      "seed": 2024,
+      "save_best_by": [
+        "loss",
+        "coll"
+      ],
+      "display_metrics": {},
+      "log_memory": false,
+      "show_only_best_epochs": true,
+      "advice": false
+    },
+    "transform": "History mean and global centered RMS",
+    "initialization_items": 8192,
+    "selection": "full History, nearest assignment, every epoch",
+    "limits": [
+      33195,
+      37797,
+      44631,
+      51282
+    ]
+  },
+  "mind-rqvae-sinkhorn": {
+    "dataset": "mind",
+    "kind": "rqvae",
+    "recipe": "sinkhorn",
+    "model": {
+      "latent_dim": 32,
+      "codebook_size": 256,
+      "reconstruction_loss": "mse",
+      "encoder": "mlp",
+      "encoder_config": {
+        "hidden_dims": [
+          2048,
+          1024,
+          256,
+          64
+        ],
+        "activation": "relu"
+      },
+      "decoder": "mlp",
+      "decoder_config": {
+        "hidden_dims": [
+          256,
+          1024,
+          2048,
+          4096
+        ],
+        "activation": "relu"
+      },
+      "kmeans_init": true,
+      "kmeans_iters": 100,
+      "commitment_weight": 0.25,
+      "codebook_weight": 1.0,
+      "use_ema_codebook": true,
+      "ema_decay": 0.99,
+      "ema_epsilon": 1e-05,
+      "dead_code_reset": false,
+      "dead_code_threshold": 0,
+      "assignment_strategy": "sinkhorn",
+      "sinkhorn_epsilon": [
+        0.0,
+        0.0,
+        0.0,
+        0.003
+      ],
+      "sinkhorn_iters": 50,
+      "num_quantizers": 4
+    },
+    "training": {
+      "output_dir": "artifacts/train-autoencoder",
+      "epochs": 0,
+      "patience": 100,
+      "learning_rate": 0.001,
+      "optimizer_name": "adamw",
+      "weight_decay": 0.0,
+      "lr_scheduler_type": "none",
+      "warmup_epochs": 0,
+      "grad_clip_norm": null,
+      "batch_size": 2048,
+      "full_dataset_as_splits": true,
+      "device": "auto",
+      "seed": 2024,
+      "save_best_by": [
+        "loss",
+        "coll"
+      ],
+      "display_metrics": {},
+      "log_memory": false,
+      "show_only_best_epochs": true,
+      "advice": false
+    },
+    "transform": "History mean and global centered RMS",
+    "initialization_items": 8192,
+    "selection": "full History, nearest assignment, every epoch",
+    "limits": [
+      33195,
+      37797,
+      44631,
+      51282
+    ]
+  },
+  "mind-rqvae-ema-reset": {
+    "dataset": "mind",
+    "kind": "rqvae",
+    "recipe": "ema-reset",
+    "model": {
+      "latent_dim": 32,
+      "codebook_size": 256,
+      "reconstruction_loss": "mse",
+      "encoder": "mlp",
+      "encoder_config": {
+        "hidden_dims": [
+          2048,
+          1024,
+          256,
+          64
+        ],
+        "activation": "relu"
+      },
+      "decoder": "mlp",
+      "decoder_config": {
+        "hidden_dims": [
+          256,
+          1024,
+          2048,
+          4096
+        ],
+        "activation": "relu"
+      },
+      "kmeans_init": true,
+      "kmeans_iters": 100,
+      "commitment_weight": 0.25,
+      "codebook_weight": 1.0,
+      "use_ema_codebook": true,
+      "ema_decay": 0.95,
+      "ema_epsilon": 1e-05,
+      "dead_code_reset": true,
+      "dead_code_threshold": 0,
+      "assignment_strategy": "nearest",
+      "sinkhorn_epsilon": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "sinkhorn_iters": 50,
+      "num_quantizers": 4
+    },
+    "training": {
+      "output_dir": "artifacts/train-autoencoder",
+      "epochs": 0,
+      "patience": 100,
+      "learning_rate": 0.001,
+      "optimizer_name": "adamw",
+      "weight_decay": 0.0,
+      "lr_scheduler_type": "none",
+      "warmup_epochs": 0,
+      "grad_clip_norm": null,
+      "batch_size": 2048,
+      "full_dataset_as_splits": true,
+      "device": "auto",
+      "seed": 2024,
+      "save_best_by": [
+        "loss",
+        "coll"
+      ],
+      "display_metrics": {},
+      "log_memory": false,
+      "show_only_best_epochs": true,
+      "advice": false
+    },
+    "transform": "History mean and global centered RMS",
+    "initialization_items": 8192,
+    "selection": "full History, nearest assignment, every epoch",
+    "limits": [
+      33195,
+      37797,
+      44631,
+      51282
+    ]
+  },
+  "beauty-pqvae-sinkhorn": {
+    "dataset": "beauty",
+    "kind": "pqvae",
+    "recipe": "sinkhorn",
+    "model": {
+      "latent_dim": 32,
+      "codebook_size": 256,
+      "reconstruction_loss": "mse",
+      "encoder": "mlp",
+      "encoder_config": {
+        "hidden_dims": [
+          2048,
+          1024,
+          256,
+          64
+        ],
+        "activation": "relu"
+      },
+      "decoder": "mlp",
+      "decoder_config": {
+        "hidden_dims": [
+          256,
+          1024,
+          2048,
+          4096
+        ],
+        "activation": "relu"
+      },
+      "kmeans_init": true,
+      "kmeans_iters": 100,
+      "commitment_weight": 0.25,
+      "codebook_weight": 1.0,
+      "use_ema_codebook": true,
+      "ema_decay": 0.99,
+      "ema_epsilon": 1e-05,
+      "dead_code_reset": false,
+      "dead_code_threshold": 0,
+      "assignment_strategy": "sinkhorn",
+      "sinkhorn_epsilon": [
+        0.0,
+        0.0,
+        0.0,
+        0.003
+      ],
+      "sinkhorn_iters": 50,
+      "num_codebooks": 4
+    },
+    "training": {
+      "output_dir": "artifacts/train-autoencoder",
+      "epochs": 0,
+      "patience": 100,
+      "learning_rate": 0.001,
+      "optimizer_name": "adamw",
+      "weight_decay": 0.0,
+      "lr_scheduler_type": "none",
+      "warmup_epochs": 0,
+      "grad_clip_norm": null,
+      "batch_size": 2048,
+      "full_dataset_as_splits": true,
+      "device": "auto",
+      "seed": 2024,
+      "save_best_by": [
+        "loss",
+        "coll"
+      ],
+      "display_metrics": {},
+      "log_memory": false,
+      "show_only_best_epochs": true,
+      "advice": false
+    },
+    "transform": "History mean and global centered RMS",
+    "initialization_items": 8192,
+    "selection": "full History, nearest assignment, every epoch",
+    "limits": [
+      11477,
+      11775,
+      11959,
+      12101
+    ]
+  },
+  "beauty-pqvae-ema-reset": {
+    "dataset": "beauty",
+    "kind": "pqvae",
+    "recipe": "ema-reset",
+    "model": {
+      "latent_dim": 32,
+      "codebook_size": 256,
+      "reconstruction_loss": "mse",
+      "encoder": "mlp",
+      "encoder_config": {
+        "hidden_dims": [
+          2048,
+          1024,
+          256,
+          64
+        ],
+        "activation": "relu"
+      },
+      "decoder": "mlp",
+      "decoder_config": {
+        "hidden_dims": [
+          256,
+          1024,
+          2048,
+          4096
+        ],
+        "activation": "relu"
+      },
+      "kmeans_init": true,
+      "kmeans_iters": 100,
+      "commitment_weight": 0.25,
+      "codebook_weight": 1.0,
+      "use_ema_codebook": true,
+      "ema_decay": 0.95,
+      "ema_epsilon": 1e-05,
+      "dead_code_reset": true,
+      "dead_code_threshold": 0,
+      "assignment_strategy": "nearest",
+      "sinkhorn_epsilon": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "sinkhorn_iters": 50,
+      "num_codebooks": 4
+    },
+    "training": {
+      "output_dir": "artifacts/train-autoencoder",
+      "epochs": 0,
+      "patience": 100,
+      "learning_rate": 0.001,
+      "optimizer_name": "adamw",
+      "weight_decay": 0.0,
+      "lr_scheduler_type": "none",
+      "warmup_epochs": 0,
+      "grad_clip_norm": null,
+      "batch_size": 2048,
+      "full_dataset_as_splits": true,
+      "device": "auto",
+      "seed": 2024,
+      "save_best_by": [
+        "loss",
+        "coll"
+      ],
+      "display_metrics": {},
+      "log_memory": false,
+      "show_only_best_epochs": true,
+      "advice": false
+    },
+    "transform": "History mean and global centered RMS",
+    "initialization_items": 8192,
+    "selection": "full History, nearest assignment, every epoch",
+    "limits": [
+      11477,
+      11775,
+      11959,
+      12101
+    ]
+  },
+  "beauty-rqvae-sinkhorn": {
+    "dataset": "beauty",
+    "kind": "rqvae",
+    "recipe": "sinkhorn",
+    "model": {
+      "latent_dim": 32,
+      "codebook_size": 256,
+      "reconstruction_loss": "mse",
+      "encoder": "mlp",
+      "encoder_config": {
+        "hidden_dims": [
+          2048,
+          1024,
+          256,
+          64
+        ],
+        "activation": "relu"
+      },
+      "decoder": "mlp",
+      "decoder_config": {
+        "hidden_dims": [
+          256,
+          1024,
+          2048,
+          4096
+        ],
+        "activation": "relu"
+      },
+      "kmeans_init": true,
+      "kmeans_iters": 100,
+      "commitment_weight": 0.25,
+      "codebook_weight": 1.0,
+      "use_ema_codebook": true,
+      "ema_decay": 0.99,
+      "ema_epsilon": 1e-05,
+      "dead_code_reset": false,
+      "dead_code_threshold": 0,
+      "assignment_strategy": "sinkhorn",
+      "sinkhorn_epsilon": [
+        0.0,
+        0.0,
+        0.0,
+        0.003
+      ],
+      "sinkhorn_iters": 50,
+      "num_quantizers": 4
+    },
+    "training": {
+      "output_dir": "artifacts/train-autoencoder",
+      "epochs": 0,
+      "patience": 100,
+      "learning_rate": 0.001,
+      "optimizer_name": "adamw",
+      "weight_decay": 0.0,
+      "lr_scheduler_type": "none",
+      "warmup_epochs": 0,
+      "grad_clip_norm": null,
+      "batch_size": 2048,
+      "full_dataset_as_splits": true,
+      "device": "auto",
+      "seed": 2024,
+      "save_best_by": [
+        "loss",
+        "coll"
+      ],
+      "display_metrics": {},
+      "log_memory": false,
+      "show_only_best_epochs": true,
+      "advice": false
+    },
+    "transform": "History mean and global centered RMS",
+    "initialization_items": 8192,
+    "selection": "full History, nearest assignment, every epoch",
+    "limits": [
+      11477,
+      11775,
+      11959,
+      12101
+    ]
+  },
+  "beauty-rqvae-ema-reset": {
+    "dataset": "beauty",
+    "kind": "rqvae",
+    "recipe": "ema-reset",
+    "model": {
+      "latent_dim": 32,
+      "codebook_size": 256,
+      "reconstruction_loss": "mse",
+      "encoder": "mlp",
+      "encoder_config": {
+        "hidden_dims": [
+          2048,
+          1024,
+          256,
+          64
+        ],
+        "activation": "relu"
+      },
+      "decoder": "mlp",
+      "decoder_config": {
+        "hidden_dims": [
+          256,
+          1024,
+          2048,
+          4096
+        ],
+        "activation": "relu"
+      },
+      "kmeans_init": true,
+      "kmeans_iters": 100,
+      "commitment_weight": 0.25,
+      "codebook_weight": 1.0,
+      "use_ema_codebook": true,
+      "ema_decay": 0.95,
+      "ema_epsilon": 1e-05,
+      "dead_code_reset": true,
+      "dead_code_threshold": 0,
+      "assignment_strategy": "nearest",
+      "sinkhorn_epsilon": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "sinkhorn_iters": 50,
+      "num_quantizers": 4
+    },
+    "training": {
+      "output_dir": "artifacts/train-autoencoder",
+      "epochs": 0,
+      "patience": 100,
+      "learning_rate": 0.001,
+      "optimizer_name": "adamw",
+      "weight_decay": 0.0,
+      "lr_scheduler_type": "none",
+      "warmup_epochs": 0,
+      "grad_clip_norm": null,
+      "batch_size": 2048,
+      "full_dataset_as_splits": true,
+      "device": "auto",
+      "seed": 2024,
+      "save_best_by": [
+        "loss",
+        "coll"
+      ],
+      "display_metrics": {},
+      "log_memory": false,
+      "show_only_best_epochs": true,
+      "advice": false
+    },
+    "transform": "History mean and global centered RMS",
+    "initialization_items": 8192,
+    "selection": "full History, nearest assignment, every epoch",
+    "limits": [
+      11477,
+      11775,
+      11959,
+      12101
+    ]
+  }
+}

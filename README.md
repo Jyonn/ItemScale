@@ -1,6 +1,6 @@
 # ItemScale
 
-[基础实验报告](BASELINE.md) · [四期数据统计与分析](WINDOWS.md) · [MIND 全部指标](results/2026/mind-metrics.csv) · [Beauty 全部指标](results/2026/beauty-metrics.csv)
+[Llama 3 的 PQ-VAE 与 RQ-VAE 码本实验](QUANTIZERS.md) · [基础实验报告](BASELINE.md) · [四期数据统计与分析](WINDOWS.md) · [MIND 全部指标](results/2026/mind-metrics.csv) · [Beauty 全部指标](results/2026/beauty-metrics.csv)
 
 以 TIGER 的语义 ID 和 T5 为基础，研究目录持续增长时，如何低成本地表示商品、唯一寻址，并从新交互中更新推荐模型。
 
@@ -22,7 +22,7 @@ s1 s2 s3 s4 a1 a2 a3 a4
 
 Atomic ID 对照也使用相同宽度、层数和输入输出权重共享，每件商品一个 token。仅此对照使用商品级词表。训练只对截至训练窗口末已出现的商品归一化。预留的未来编号在入库前不参与预测，新行沿用随机初始化。
 
-## 目录如何增长
+## 基础实验的目录如何增长
 
 [编码器](encode.py)用冻结的 MiniLM 提取 384 维文本向量。只用 History 目录拟合四个码本，调用 PyPI autoencoders 的 K-means 初始化和量化接口。PQ 把向量分成四组，RQ 依次量化残差。两者均直接量化文本向量，不额外训练神经自编码器。码本、内部编号和已有编码在各期保持固定。
 
