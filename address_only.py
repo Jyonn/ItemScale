@@ -6,14 +6,17 @@ from pathlib import Path
 import torch
 from torch.nn import functional as F
 
-from arrival import BASE, INIT_LR, arrivals, experiment
+from arrival import BASE, INIT_LR, alignment, arrivals, experiment
 from model import K
+from rec_report import CONFIG
 from run import read_data
 
 ROOT = Path("runs/address")
 # Compare to the existing History-aligned checkpoint. Also isolate an entirely
 # embedding-only alignment path, starting at the original Item CE checkpoint.
 ARMS = {"warm": 1e-4, "warm-low": 1e-5, "strict": 1e-4, "strict-history": 0.0}
+MULTI = {"warm-e3": 1e-4, "strict-e3": 1e-4, "strict-history-e3": 0.0}
+ARMS.update(MULTI)
 N = 4 * K
 
 
@@ -97,6 +100,14 @@ class Plan:
     def __init__(self, arm):
         self.lr = ARMS[arm]
         self.warm = arm.startswith("warm")
+        self.epochs = 3 if arm in MULTI else 1
+        if arm in MULTI:
+            assert self.epochs == CONFIG["epochs"]
+
+    def admit(self, opt, a, b):
+        # Only this timestamp's metadata may be revisited before its first request.
+        assert a < b and self.lr > 0
+        return [opt.step(slice(a, b)) for _ in range(self.epochs)]
 
     def initialize(self, ds, model, count, batch):
         if self.warm:
@@ -109,9 +120,13 @@ class Plan:
             return {"source": "history"}
         torch.manual_seed(2026)
         opt = AddressOnly(model, INIT_LR)
-        for ids in torch.randperm(count, device=model.codes.device).split(batch):
-            opt.step(ids)
-        return {"source": "address", "freeze": opt.finish(0)}
+        trace = []
+        for _ in range(self.epochs):
+            loss = torch.zeros((), device=model.codes.device)
+            for ids in torch.randperm(count, device=model.codes.device).split(batch):
+                loss += len(ids) * opt.step(ids)
+            trace.append({"loss": float(loss / count), **alignment(model, 0, count)})
+        return {"source": "address", "freeze": opt.finish(0), "trace": trace}
 
 
 if __name__ == "__main__":

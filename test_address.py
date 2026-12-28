@@ -4,13 +4,46 @@ import numpy as np
 import torch
 from torch.nn import functional as F
 
-from address_only import AddressOnly, N
+from address_only import AddressOnly, N, Plan
 from address_report import overlap
 from encode import address
 from multitask import MultiTiger
 
 
 class Freeze(unittest.TestCase):
+    def test_revisit_current_batch_only(self):
+        from unittest.mock import Mock, call
+
+        for name, epochs in [("warm", 1), ("warm-e3", 3), ("strict-e3", 3)]:
+            opt = Mock()
+            plan = Plan(name)
+            plan.admit(opt, 10, 12)
+            plan.admit(opt, 12, 13)
+            self.assertEqual(
+                opt.step.call_args_list,
+                [call(slice(10, 12))] * epochs + [call(slice(12, 13))] * epochs,
+            )
+
+    def test_matched_history(self):
+        from copy import deepcopy
+
+        torch.manual_seed(2026)
+        model = MultiTiger(
+            torch.randint(0, 256, (10, 8), dtype=torch.uint8),
+            n_items=10,
+            width=32,
+            objective="item",
+            alpha=0.2,
+        )
+        control = deepcopy(model)
+        control.codes[7:] = 0
+        init = Plan("strict-e3").initialize("test", model, 7, 4)
+        ref = Plan("strict-history-e3").initialize("test", control, 7, 4)
+        self.assertEqual(init, ref)
+        self.assertEqual(init["freeze"]["steps"], 6)
+        for p, q in zip(model.parameters(), control.parameters(), strict=True):
+            self.assertTrue(torch.equal(p, q))
+
     def test_overlap_uses_only_arrivals_before_impression(self):
         all_ids = address(0, 600).numpy()
         visible = np.array([7, 8, 35, 120, 300, 600, 600])

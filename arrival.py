@@ -159,8 +159,10 @@ def experiment(ds, arm, stops, train, test, limits, *, address=None):
         ranks = []
         for a, b, i, j in plan:
             if b > a and opt is not None:
-                ids = slice(a, b)
-                losses.append(opt.step(ids) if address else adapt(model, opt, ids))
+                if address:
+                    losses.extend(address.admit(opt, a, b))
+                else:
+                    losses.append(adapt(model, opt, slice(a, b)))
             for x in data[i:j].split(opts.batch):
                 if len(x):
                     ranks.append(rank_block(model, x, b))
@@ -191,6 +193,13 @@ def experiment(ds, arm, stops, train, test, limits, *, address=None):
         }
         if address:
             row.update(initial=initial, freeze=audit if lr else None)
+            epochs = address.epochs if lr else 0
+            assert len(losses) == epochs * (len(plan) - 1)
+            row["arrival_epochs"] = epochs
+            row["item_visits"] = epochs * (end - old)
+            row["epoch_loss"] = (
+                torch.stack(losses).view(-1, epochs).mean(0).tolist() if lr else []
+            )
         assert all(torch.isfinite(t).all().item() for t in model.parameters())
         torch.save(model.state_dict(), dest / f"p{p}.pt")
         if p < 3:
