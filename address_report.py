@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from address_only import ARMS, ROOT
+from address_only import ARMS, MULTI, ROOT, Plan
 from arrival import BASE, RATES, arrivals, schedule
 from arrival_report import baseline
 from audit_arrival import replay
@@ -16,24 +16,38 @@ from four_report import export, groups
 from rec_report import CONFIG, metrics
 from report import paired
 
-PAIRS = [
+MATCHED = [
     ("warm", "history"),
     ("warm-low", "history"),
     ("strict", "strict-history"),
-    ("warm", "fast"),
-    ("warm-low", "online"),
-    ("strict-history", "item"),
-    ("strict", "item"),
-    ("warm", "item"),
-    ("warm-low", "item"),
+    ("warm-e3", "history"),
+    ("strict-e3", "strict-history-e3"),
 ]
+PAIRS = (
+    MATCHED
+    + [
+        ("warm-e3", "warm"),
+        ("strict-e3", "strict"),
+        ("strict-history-e3", "strict-history"),
+        ("warm-e3", "item"),
+        ("strict-e3", "item"),
+        ("warm", "fast"),
+        ("warm-low", "online"),
+        ("strict-history", "item"),
+        ("strict", "item"),
+        ("warm", "item"),
+        ("warm-low", "item"),
+    ]
+    + [(arm, "atomic-rec") for arm in ("item", *RATES, *ARMS)]
+)
 
 
 def verify(ds, p, old, end, plan, folder, arm, y, visible, updates):
     root = folder / ds / arm
     row = json.loads((root / "summary.json").read_text())[p - 1]
     lr = (ARMS if folder == ROOT else RATES)[arm]
-    steps = len(plan) - 1 if lr else 0
+    rounds = Plan(arm).epochs if arm in ARMS else 1
+    steps = (len(plan) - 1) * rounds if lr else 0
     assert (row["dataset"], row["period"], row["arm"]) == (ds, p, arm)
     assert row["arrival_lr"] == lr and row["batches"] == len(plan) - 1
     assert row["steps"] == steps and row["updates"] == (end - old if lr else 0)
@@ -45,6 +59,16 @@ def verify(ds, p, old, end, plan, folder, arm, y, visible, updates):
     if folder == ROOT:
         init = row["initial"]
         assert init["source"] == ("history" if arm.startswith("warm") else "address")
+        if arm in MULTI:
+            assert row["arrival_epochs"] == (rounds if lr else 0)
+            assert row["item_visits"] == row["updates"] * rounds
+            assert len(row["epoch_loss"]) == row["arrival_epochs"]
+            if lr:
+                np.testing.assert_allclose(
+                    np.mean(row["epoch_loss"]), row["mean_step_loss"], rtol=1e-5
+                )
+            if init["source"] == "address":
+                assert len(init["trace"]) == rounds
         if "freeze" in init and p == 1:
             check(
                 ds,
@@ -53,7 +77,7 @@ def verify(ds, p, old, end, plan, folder, arm, y, visible, updates):
                 0,
                 old,
                 init["freeze"],
-                (old + CONFIG["batch"] - 1) // CONFIG["batch"],
+                rounds * ((old + CONFIG["batch"] - 1) // CONFIG["batch"]),
                 updates,
             )
         if lr:
@@ -74,6 +98,37 @@ def verify(ds, p, old, end, plan, folder, arm, y, visible, updates):
     return ranks
 
 
+def trace_rows(ds):
+    """History is item-weighted. Admission loss is averaged over timestamps."""
+    for arm in MULTI:
+        path = ROOT / ds / arm / "summary.json"
+        records = json.loads(path.read_text())
+        init = records[0]["initial"]
+        assert all(row["initial"] == init for row in records)
+        info = {"dataset": ds, "model": arm}
+        for i, t in enumerate(init.get("trace", []), 1):
+            yield {
+                **info,
+                "period": 0,
+                "epoch": i,
+                "loss": t["loss"],
+                "slot_acc": t["acc"],
+                "exact": t["exact"],
+            }
+        for row in records:
+            for i, loss in enumerate(row["epoch_loss"], 1):
+                # Period-end alignment is observed only after the last update.
+                acc = row["new_alignment"] if i == row["arrival_epochs"] else {}
+                yield {
+                    **info,
+                    "period": row["period"],
+                    "epoch": i,
+                    "loss": loss,
+                    "slot_acc": acc.get("acc"),
+                    "exact": acc.get("exact"),
+                }
+
+
 def check(ds, arm, p, old, end, log, steps, updates, alignment=None, lr=1e-4):
     ids = address(0, end).numpy().astype(int) + np.arange(4) * 256
     touched = np.unique(ids[old:])
@@ -89,6 +144,8 @@ def check(ds, arm, p, old, end, log, steps, updates, alignment=None, lr=1e-4):
             "period": p,
             "items": end - old,
             "lr": lr,
+            "epochs": Plan(arm).epochs,
+            "item_visits": (end - old) * Plan(arm).epochs,
             **log,
             "slot_acc": alignment["acc"] if alignment else None,
             "exact": alignment["exact"] if alignment else None,
@@ -142,13 +199,14 @@ def dataset(ds, rows, pairs, updates, sharing):
         plan = list(schedule(old, end, stops, visible))
         sharing.append({"dataset": ds, "period": p, **overlap(y, visible, old, end)})
         if p == 1:
-            for arm, control in PAIRS[:3]:
+            for arm, control in MATCHED:
                 check_p1(ds, arm, control, old, end)
         d = {
             "new": y >= old,
             "target": y,
             "user": user,
             "item": baseline(ds, p, "item"),
+            "atomic-rec": baseline(ds, p, "atomic-rec"),
         }
         for folder, arms in [(BASE, RATES), (ROOT, ARMS)]:
             for name in arms:
@@ -161,7 +219,7 @@ def dataset(ds, rows, pairs, updates, sharing):
         for group, mask in groups(d):
             sub = {"dataset": ds, "period": p, "group": group}
             target = d["target"][mask]
-            for name in ["item", *RATES, *ARMS]:
+            for name in ["atomic-rec", "item", *RATES, *ARMS]:
                 r = d[name][mask]
                 rows.append(
                     {
@@ -204,13 +262,22 @@ if __name__ == "__main__":
     rows, pairs, updates, audit, sharing = [], [], [], [], []
     for ds in ["beauty", "mind"]:
         dataset(ds, rows, pairs, updates, sharing)
-        audit.extend(replay(ds, base=ROOT, rates=ARMS, include_seeds=False))
+        audit.extend(
+            replay(
+                ds,
+                base=ROOT,
+                rates=ARMS,
+                include_seeds=False,
+                baselines=("atomic-rec", "item"),
+            )
+        )
     for file, values in [
         ("metrics", rows),
         ("paired", pairs),
         ("updates", updates),
         ("audit", audit),
         ("sharing", sharing),
+        ("epochs", [row for ds in ("beauty", "mind") for row in trace_rows(ds)]),
     ]:
         export(out / f"{file}.csv", values)
     print(

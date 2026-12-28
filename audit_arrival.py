@@ -16,13 +16,14 @@ from rec_report import CONFIG
 
 
 @torch.inference_mode()
-def replay(ds, *, base=BASE, rates=RATES, include_seeds=True):
+def replay(ds, *, base=BASE, rates=RATES, include_seeds=True, baselines=()):
     root = Path("cache") / ds
     meta = json.loads((root / "meta.json").read_text())
     limits = [x["items"] for x in meta["periods"]]
     w = meta["window"]
     batch = CONFIG["batch"]
     trials = [(2026, k) for k in rates]
+    trials.extend((2026, k) for k in baselines)
     if include_seeds and ds == "mind":
         trials.extend((seed, name) for seed in SEEDS for name in MODELS)
     for p in [1, 2, 3]:
