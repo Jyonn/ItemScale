@@ -84,6 +84,35 @@ class Tasks(unittest.TestCase):
                 torch.autograd.grad(truth, logits, retain_graph=True)[0],
             )
 
+    def test_rec_pair_shares_initialization_and_dropout_stream(self):
+        torch.manual_seed(2026)
+        base = self.make(alpha=0)
+        torch.manual_seed(2026)
+        paired = self.make(alpha=0.2)
+        for k, v in base.state_dict().items():
+            torch.testing.assert_close(v, paired.state_dict()[k])
+        torch.manual_seed(93)
+        baseline = base.loss(self.x, self.y, 7)
+        next_draw = torch.rand(10)
+        torch.manual_seed(93)
+        with_aux = paired.loss(self.x, self.y, 7)
+        torch.testing.assert_close(next_draw, torch.rand(10))
+        self.assertGreater(with_aux.item(), baseline.item())
+        paired.eval()
+        before = paired(self.x)
+        with torch.no_grad():
+            paired.task_ids.weight[ALIGN].fill_(99)
+            paired.align_head.weight.zero_()
+        torch.testing.assert_close(before, paired(self.x))
+
+    def test_no_future_item_in_loss(self):
+        for obj in ("token", "item", "mixed"):
+            model = self.make(obj).eval()
+            before = model.loss(self.x, self.y, 7)
+            with torch.no_grad():
+                model.codes[7:].fill_(255)
+            torch.testing.assert_close(before, model.loss(self.x, self.y, 7))
+
     def test_shuffle(self):
         limits = [7, 10, 15, 19]
         alt = shuffle_semantics(self.codes, limits, 2026)
