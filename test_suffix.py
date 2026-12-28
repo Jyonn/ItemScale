@@ -1,12 +1,23 @@
 import unittest
 
+import numpy as np
 import torch
 from torch.nn import functional as F
 
 from multitask import ALIGN, REC, MultiTiger, collision_suffix
+from suffix_report import categories
 
 
 class Suffix(unittest.TestCase):
+    def test_peer_not_visible_until_admission(self):
+        result = categories(
+            ["a", "b", "a", "a"],
+            np.array([0, 0, 1, 2]),
+            np.array([0, 0, 1, 2, 3]),
+            np.array([2, 3, 4, 4, 4]),
+        )
+        np.testing.assert_array_equal(result, [0, 1, 0, 2, 2])
+
     def test_append(self):
         c = torch.tensor(
             [[1] * 4, [2] * 4, [1] * 4, [1, 1, 1, 2], [2] * 4, [1] * 4],

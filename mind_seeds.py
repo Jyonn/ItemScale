@@ -49,8 +49,11 @@ def replicate(name, seed, train, test, limits):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("seed", type=int, choices=SEEDS[1:])
+    ap.add_argument(
+        "--models", nargs="+", choices=(*MODELS, "rq4plus1"), default=MODELS
+    )
     opts = ap.parse_args()
     data = read_data(Path("cache/mind"), torch.device("cuda"))
-    for arm in MODELS:
+    for arm in opts.models:
         replicate(arm, opts.seed, *data)
     print("COMPLETE")
