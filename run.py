@@ -1,0 +1,159 @@
+"""Rolling next-item prediction, with frozen, sequential FT and cumulative refits."""
+import argparse
+import json
+import time
+from pathlib import Path
+
+import numpy as np
+import torch
+from model import ParallelTiger
+from prepare import WINDOW as W
+
+
+def training_rows(data, history=False):
+    # MIND H is grouped by user with one next click at each step. Supervise
+    # multiple prefixes per forward pass, retaining overlap for long sequences.
+    if not history:
+        rows = np.full((len(data), 2*W), -1, dtype=np.int64)
+        rows[:,:W] = data[:,:W]
+        rows[np.arange(len(data)), W+(data[:,:W]>=0).sum(1)-1] = data[:,W]
+        return rows
+    result = []
+    bounds = np.r_[0, np.where(np.diff(data[:,W+2]))[0]+1, len(data)]
+    for a,b in zip(bounds[:-1],bounds[1:]):
+        prev = 0
+        while a+prev < b:
+            stop = min(prev+(W if prev==0 else W//2), b-a)
+            count = stop-prev
+            x = data[a+stop-1,:W]
+            size = min(stop,W)
+            y = np.full(W, -1, dtype=np.int64)
+            y[size-count:size] = data[a+prev:a+stop,W]
+            result.append(np.concatenate((x, y)))
+            prev = stop
+    rows = np.stack(result)
+    assert np.array_equal(rows[:,W:][rows[:,W:]>=0],data[:,W])
+    return rows
+
+
+def read_data(root, device):
+    train, test = [], []
+    meta = json.loads((root/"meta.json").read_text())
+    for p, period in enumerate(meta["periods"]):
+        arr = np.loadtxt(root/f"{p}.tsv", dtype=np.int64, ndmin=2)
+        assert arr.shape == (period["targets"], W+4)
+        assert (arr[:,0]>=0).all() and (arr[:,W]<arr[:,W+1]).all()
+        assert (arr[:,:W] < arr[:,W+1,None]).all()
+        assert arr[:,W+1].max() <= period["items"]
+        if p < 3:
+            train.append(torch.from_numpy(training_rows(arr, p==0 and root.name=="mind")).to(device))
+        test.append(torch.from_numpy(arr).to(device) if p else None)
+    return train, test, [p["items"] for p in meta["periods"]]
+
+
+def sync(device):
+    if device.type == "cuda":
+        torch.cuda.synchronize()
+
+
+def fit(model, data, limit, epochs, lr, batch, seed):
+    torch.manual_seed(seed)
+    model.train()
+    sync(data.device)
+    t0 = time.monotonic()
+    opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=0.01)
+    losses = []
+    for _ in range(epochs):
+        log = []
+        for idx in torch.randperm(len(data),device=data.device).split(batch):
+            x, y = data[idx].split(W,1)
+            opt.zero_grad(set_to_none=True)
+            with torch.autocast('cuda', dtype=torch.bfloat16, enabled=data.is_cuda):
+                loss = model.loss(x, y, limit)
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(),1.)
+            opt.step()
+            log.append(loss.detach())
+        losses.append(torch.stack(log).mean().item())
+        if not np.isfinite(losses[-1]):
+            raise RuntimeError("loss diverged")
+        print("epoch", len(losses), losses[-1], flush=True)
+    sync(data.device)
+    return dict(seconds=time.monotonic()-t0, losses=losses, steps=epochs*len(log),
+                targets=int((data[:,W:]>=0).sum()))
+
+
+@torch.inference_mode()
+def evaluate(model, data, old, end, batch, path):
+    model.eval()
+    ranks = []
+    for x in data.split(batch):
+        with torch.autocast('cuda', dtype=torch.bfloat16, enabled=data.is_cuda):
+            ranks.append(model.ranks(x[:,:W], x[:,W], x[:,W+1], end))
+    r = torch.cat(ranks).cpu().numpy()
+    fresh = (data[:,W]>=old).cpu().numpy()
+    assert (r>=1).all() and (r <= data[:,W+1].cpu().numpy()).all()
+    np.save(path, r)
+    def metrics(x):
+        if not len(x):
+            return {"n":0}
+        return dict(n=len(x), hits=int((x<=10).sum()), recall10=float((x<=10).mean()),
+                    ndcg10=float(((x<=10)/np.log2(1+x)).mean()),
+                    recall100=float((x<=100).mean()))
+    return dict(all=metrics(r), new=metrics(r[fresh]), old=metrics(r[~fresh]))
+
+
+def run(args):
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    root = Path("cache")/args.dataset
+    train, test, limits = read_data(root, device)
+    for variant in args.models:
+        out = Path(args.out)/args.dataset/str(args.seed)/variant
+        out.mkdir(parents=True, exist_ok=True)
+        codes = None if variant=="atomic" else torch.load(root/f"{variant}.pt", weights_only=True)
+
+        def fresh():
+            torch.manual_seed(args.seed)
+            return ParallelTiger(codes, n_items=limits[-1], width=args.width).to(device)
+
+        def measure(model, stage, strategy, stats):
+            key = f"p{stage}-{strategy}"
+            scores = evaluate(model, test[stage], limits[stage-1], limits[stage],
+                              args.batch, out/f"{key}.npy")
+            report = dict(config=vars(args), model=variant, period=stage, strategy=strategy,
+                          parameters=sum(p.numel() for p in model.parameters()), train=stats, **scores)
+            (out/f"{key}.json").write_text(json.dumps(report, indent=2))
+            print(args.dataset, variant, key, scores, flush=True)
+
+        ft = fresh()
+        print("H", args.dataset, variant, flush=True)
+        base = fit(ft, train[0], limits[0], args.epochs, args.lr, args.batch, args.seed)
+        torch.save(ft.state_dict(), out/"M.pt")
+        measure(ft, 1, "base", base)
+        for p in [2,3]:
+            frozen = fresh()
+            frozen.load_state_dict(torch.load(out/"M.pt", map_location=device, weights_only=True))
+            measure(frozen, p, "frozen", None)
+            del frozen
+            stats = fit(ft, train[p-1], limits[p-1], args.ft_epochs, args.ft_lr, args.batch, args.seed+p)
+            torch.save(ft.state_dict(), out/f"M{p-1}.pt")
+            measure(ft,p,"ft",stats)
+            refit = fresh()
+            stats = fit(refit, torch.cat(train[:p]), limits[p-1], args.epochs, args.lr, args.batch, args.seed)
+            measure(refit, p, "retrain", stats)
+            del refit
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("dataset", choices=["mind","beauty"])
+    ap.add_argument("--models", nargs="+", default=["pq","rq","atomic"], choices=["pq","rq","atomic"])
+    ap.add_argument("--seed",type=int,default=2026)
+    ap.add_argument("--width",type=int,default=128)
+    ap.add_argument("--batch",type=int,default=256)
+    ap.add_argument("--epochs",type=int,default=3)
+    ap.add_argument("--ft-epochs",type=int,default=1)
+    ap.add_argument("--lr",type=float,default=0.001)
+    ap.add_argument("--ft-lr",type=float,default=0.0003)
+    ap.add_argument("--out",default="runs")
+    run(ap.parse_args())
