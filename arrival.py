@@ -178,7 +178,7 @@ def experiment(ds, arm, stops, train, test, limits):
             "new": metrics(rank[new]),
             "existing": metrics(rank[~new]),
         }
-        assert all(np.isfinite(t).all().item() for t in model.parameters())
+        assert all(torch.isfinite(t).all().item() for t in model.parameters())
         torch.save(model.state_dict(), dest / f"p{p}.pt")
         if p < 3:
             row["rec_ft"] = fit(
