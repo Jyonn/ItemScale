@@ -1,0 +1,54 @@
+{
+  "addresses_verified": 201000000,
+  "errors": 0,
+  "budgets": [
+    {
+      "items": 12101,
+      "width": 128,
+      "atomic_bytes": 3097856,
+      "sid_bytes": 96808,
+      "shared_table_bytes": 524288,
+      "reduction": 4.987724924971341
+    },
+    {
+      "items": 12101,
+      "width": 256,
+      "atomic_bytes": 6195712,
+      "sid_bytes": 96808,
+      "shared_table_bytes": 1048576,
+      "reduction": 5.409288064090297
+    },
+    {
+      "items": 51282,
+      "width": 128,
+      "atomic_bytes": 13128192,
+      "sid_bytes": 410256,
+      "shared_table_bytes": 524288,
+      "reduction": 14.04769812871304
+    },
+    {
+      "items": 51282,
+      "width": 256,
+      "atomic_bytes": 26256384,
+      "sid_bytes": 410256,
+      "shared_table_bytes": 1048576,
+      "reduction": 17.998223236123145
+    },
+    {
+      "items": 200000000,
+      "width": 128,
+      "atomic_bytes": 51200000000,
+      "sid_bytes": 1600000000,
+      "shared_table_bytes": 524288,
+      "reduction": 31.989517674848305
+    },
+    {
+      "items": 200000000,
+      "width": 256,
+      "atomic_bytes": 102400000000,
+      "sid_bytes": 1600000000,
+      "shared_table_bytes": 1048576,
+      "reduction": 63.958084429788094
+    }
+  ]
+}
