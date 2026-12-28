@@ -1,6 +1,5 @@
 """Independently rank the whole visible catalog for each base/FT event, including new items."""
 
-import argparse
 import csv
 import json
 from pathlib import Path
@@ -9,30 +8,35 @@ import numpy as np
 import torch
 
 from model import ParallelTiger
-from rec_report import CONFIG, MODELS, RUN, SID
+from rec_report import CONFIG, MODELS, RUN, options
 from run import best_rqvae
 
 
 @torch.inference_mode()
-def replay(ds):
+def replay(ds, models=MODELS):
     root = Path("cache") / ds
     meta = json.loads((root / "meta.json").read_text())
     w = meta["window"]
     limits = [s["items"] for s in meta["periods"]]
-    codes, src = best_rqvae(root, limits, "coll")
+    exports = {
+        m: best_rqvae(root, limits, m.removeprefix("rqvae-"))
+        for m in models
+        if m != "atomic"
+    }
     for p, state in enumerate(["M.pt", "M1.pt", "M2.pt"], 1):
         old, end = limits[p - 1 : p + 1]
         rows = torch.from_numpy(np.loadtxt(root / f"{p}.tsv", dtype=np.int64)).cuda()
         stem = f"p{p}-" + ("base" if p == 1 else "ft")
-        for variant in MODELS:
+        for variant in models:
             folder = RUN / ds / str(CONFIG["seed"]) / variant
-            if variant == SID:
+            codes, src = exports.get(variant, (None, None))
+            if src is not None:
                 assert (
                     src
                     == json.loads((folder / f"{stem}.json").read_text())["quantizer"]
                 )
             model = ParallelTiger(
-                codes if variant == SID else None,
+                codes,
                 n_items=limits[-1],
                 width=CONFIG["width"],
             )
@@ -82,11 +86,8 @@ def replay(ds):
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--output", type=Path, default=Path("results/llama3-rec"))
-    dst = ap.parse_args().output
-    dst.mkdir(exist_ok=True, parents=True)
-    entries = [r for ds in ["mind", "beauty"] for r in replay(ds)]
+    models, dst = options()
+    entries = [r for ds in ["mind", "beauty"] for r in replay(ds, models)]
     with (dst / "replay.csv").open("w") as f:
         writer = csv.DictWriter(f, fieldnames=list(entries[0]), lineterminator="\n")
         writer.writeheader()

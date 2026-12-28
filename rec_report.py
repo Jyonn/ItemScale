@@ -3,6 +3,7 @@
 import argparse
 import csv
 import json
+from itertools import combinations
 from pathlib import Path
 
 import numpy as np
@@ -11,7 +12,23 @@ from report import paired
 
 RUN = Path("runs/llama3-rec")
 SID = "rqvae-coll"
-MODELS = [SID, "atomic"]
+LOSS = "rqvae-loss"
+MODELS = (SID, "atomic")
+
+
+def options():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--include-loss", action="store_true")
+    ap.add_argument("--output", type=Path)
+    args = ap.parse_args()
+    models = (LOSS, *MODELS) if args.include_loss else MODELS
+    dst = args.output or Path(
+        "results/llama3-loss" if args.include_loss else "results/llama3-rec"
+    )
+    dst.mkdir(exist_ok=True, parents=True)
+    return models, dst
+
+
 CONFIG = {
     "seed": 2026,
     "width": 128,
@@ -33,7 +50,7 @@ def metrics(rank):
     }
 
 
-def audit(ds):
+def audit(ds, models=MODELS):
     cache = Path("cache") / ds
     meta = json.loads((cache / "meta.json").read_text())
     original = json.loads(Path(f"results/2026/{ds}.json").read_text())
@@ -55,7 +72,7 @@ def audit(ds):
         for mode in ["base"] if p == 1 else ["frozen", "ft", "retrain"]:
             stem = f"p{p}-{mode}"
             event = {"user": user, "new": new}
-            for model in MODELS:
+            for model in models:
                 folder = RUN / ds / "2026" / model
                 info = json.loads((folder / f"{stem}.json").read_text())
                 assert (info["model"], info["period"], info["strategy"]) == (
@@ -65,10 +82,16 @@ def audit(ds):
                 )
                 assert info["config"]["dataset"] == ds
                 assert all(info["config"][k] == v for k, v in CONFIG.items())
-                if model == SID:
+                if model != "atomic":
                     q = info["quantizer"]
-                    assert q["epoch"] == {"mind": 34, "beauty": 43}[ds]
-                    assert sources.setdefault(ds, q) == q
+                    expected = (
+                        {"mind": 34, "beauty": 43}
+                        if model == SID
+                        else {"mind": 150, "beauty": 3056}
+                    )
+                    assert q["epoch"] == expected[ds]
+                    assert Path(q["source"]).name == model.split("-")[1] + "-codes.pt"
+                    assert sources.setdefault(model, q) == q
                 rank = np.load(folder / f"{stem}.npy")
                 assert rank.shape == limit.shape and np.all(
                     (rank >= 1) & (rank <= limit)
@@ -112,7 +135,7 @@ def audit(ds):
     for path in ["ft", "retrain", "frozen"]:
         data["pool", path] = {
             k: np.concatenate([data[1, "base"][k], data[2, path][k], data[3, path][k]])
-            for k in ("user", "new", *MODELS)
+            for k in ("user", "new", *models)
         }
     contrasts = []
 
@@ -148,25 +171,25 @@ def audit(ds):
             )
 
     for p, mode in data:
-        compare(p, mode, mode, SID, "atomic")
+        for left, right in combinations(models, 2):
+            compare(p, mode, mode, left, right)
         if mode == "ft":
             for ref in ["retrain", "frozen"]:
-                for model in MODELS:
+                for model in models:
                     compare(p, mode, ref, model, model)
-    return records, contrasts, sources[ds]
+    return records, contrasts, sources if LOSS in models else sources[SID]
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--output", type=Path, default=Path("results/llama3-rec"))
-    dst = ap.parse_args().output
-    dst.mkdir(exist_ok=True, parents=True)
+    models, dst = options()
     records, contrasts, sources = [], [], {}
     for ds in ["mind", "beauty"]:
-        rows, tests, sources[ds] = audit(ds)
+        rows, tests, sources[ds] = audit(ds, models)
         records.extend(rows)
         contrasts.extend(tests)
-    assert len(records) == 84 and len(contrasts) == 132
+    assert (len(records), len(contrasts)) == (
+        (126, 288) if LOSS in models else (84, 132)
+    )
     for file, rows in [("metrics", records), ("paired", contrasts)]:
         with (dst / f"{file}.csv").open("w") as f:
             writer = csv.DictWriter(f, fieldnames=list(rows[0]), lineterminator="\n")
@@ -175,4 +198,6 @@ if __name__ == "__main__":
     (dst / "config.json").write_text(
         json.dumps({"training": CONFIG, "quantizers": sources}, indent=2) + "\n"
     )
-    print("Verified 28 evaluations, 84 metric groups and 132 paired contrasts.")
+    print(
+        f"Verified {len(records) // 3} evaluations, {len(records)} metric groups and {len(contrasts)} paired contrasts."
+    )
