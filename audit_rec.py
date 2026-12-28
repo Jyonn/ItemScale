@@ -10,7 +10,7 @@ import torch
 
 from model import ParallelTiger
 from rec_report import CONFIG, MODELS, RUN, SID
-from run import best_coll
+from run import best_rqvae
 
 
 @torch.inference_mode()
@@ -19,7 +19,7 @@ def replay(ds):
     meta = json.loads((root / "meta.json").read_text())
     w = meta["window"]
     limits = [s["items"] for s in meta["periods"]]
-    codes, src = best_coll(root, limits)
+    codes, src = best_rqvae(root, limits, "coll")
     for p, state in enumerate(["M.pt", "M1.pt", "M2.pt"], 1):
         old, end = limits[p - 1 : p + 1]
         rows = torch.from_numpy(np.loadtxt(root / f"{p}.tsv", dtype=np.int64)).cuda()

@@ -14,7 +14,7 @@ from model import ParallelTiger
 from prepare import WINDOW as W
 
 
-def best_coll(root, limits):
+def best_rqvae(root, limits, metric):
     """Use the audited frozen RQ-VAE export, keeping the baseline cache intact."""
     from encode import invert
     from train_codes import health
@@ -22,26 +22,32 @@ def best_coll(root, limits):
     ds = root.name
     folder = Path("runs/llama3") / ds / "rqvae" / "ema-reset"
     summary = json.loads((folder / "done.json").read_text())
-    checkpoint = summary["checkpoints"]["coll"]
+    checkpoint = summary["checkpoints"][metric]
     epoch = checkpoint["epoch"]
-    assert epoch == {"mind": 34, "beauty": 43}[ds]
+    expected = {
+        "coll": {"mind": 34, "beauty": 43},
+        "loss": {"mind": 150, "beauty": 3056},
+    }
+    assert epoch == expected[metric][ds]
     reference = Path("results/llama3")
     cfg = json.loads((reference / "configs.json").read_text())[f"{ds}-rqvae-ema-reset"]
     assert cfg == summary["config"] and cfg["limits"] == limits
     embedding = json.loads((reference / "embedding.json").read_text())[ds]
     with (root / "catalog.jsonl").open("rb") as f:
         assert hashlib.file_digest(f, "sha256").hexdigest() == embedding["catalog_sha"]
-    codes = torch.load(folder / "coll-codes.pt", weights_only=True, map_location="cpu")
+    codes = torch.load(
+        folder / f"{metric}-codes.pt", weights_only=True, map_location="cpu"
+    )
     assert codes.dtype == torch.uint8 and codes.shape == (limits[-1], 8)
     assert torch.equal(invert(codes[:, 4:]), torch.arange(len(codes)))
     for period, n in zip(["H", "P1", "P2", "P3"], limits, strict=True):
         assert health(codes[:n, :4].numpy()) == checkpoint["stages"][period]["catalog"]
     sha = hashlib.sha256(codes.numpy().tobytes()).hexdigest()
-    print("Verified RQ-VAE EMA reset best coll", ds, epoch, sha, flush=True)
+    print("Verified RQ-VAE EMA reset best", metric, ds, epoch, sha, flush=True)
     return codes, {
         "epoch": epoch,
         "code_sha256": sha,
-        "source": str(folder / "coll-codes.pt"),
+        "source": str(folder / f"{metric}-codes.pt"),
     }
 
 
@@ -164,8 +170,8 @@ def run_variant(args, variant, train, test, limits, root, device):
     out = Path(args.out) / args.dataset / str(args.seed) / variant
     out.mkdir(parents=True, exist_ok=True)
     codes = source = None
-    if variant == "rqvae-coll":
-        codes, source = best_coll(root, limits)
+    if variant in ("rqvae-coll", "rqvae-loss"):
+        codes, source = best_rqvae(root, limits, variant.removeprefix("rqvae-"))
     elif variant != "atomic":
         codes = torch.load(root / f"{variant}.pt", weights_only=True)
 
@@ -241,7 +247,7 @@ if __name__ == "__main__":
         "--models",
         nargs="+",
         default=["pq", "rq", "atomic"],
-        choices=["pq", "rq", "atomic", "rqvae-coll"],
+        choices=["pq", "rq", "atomic", "rqvae-coll", "rqvae-loss"],
     )
     ap.add_argument("--seed", type=int, default=2026)
     ap.add_argument("--width", type=int, default=128)
