@@ -1,5 +1,7 @@
 # ItemScale
 
+[4+1 双头融合与五位串行 Beam Search](BEAM.md)
+
 [RQ 四位语义码加一位防碰撞码 · 仅 REC](SUFFIX.md)
 
 [三轮入库对齐与 Atomic ID 对照](ADDRESS_EPOCHS.md) · [单轮实验](ADDRESS.md)
