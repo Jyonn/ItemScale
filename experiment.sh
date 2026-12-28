@@ -12,4 +12,5 @@ for dataset in mind beauty; do
   python encode.py "$dataset"
   python -u run.py "$dataset"
   python report.py "$dataset"
+  python address_study.py "$dataset"
 done
