@@ -1,6 +1,7 @@
 """Rolling next-item prediction, with frozen, sequential FT and cumulative refits."""
 
 import argparse
+import hashlib
 import itertools
 import json
 import time
@@ -11,6 +12,37 @@ import torch
 
 from model import ParallelTiger
 from prepare import WINDOW as W
+
+
+def best_coll(root, limits):
+    """Use the audited frozen RQ-VAE export, keeping the baseline cache intact."""
+    from encode import invert
+    from train_codes import health
+
+    ds = root.name
+    folder = Path("runs/llama3") / ds / "rqvae" / "ema-reset"
+    summary = json.loads((folder / "done.json").read_text())
+    checkpoint = summary["checkpoints"]["coll"]
+    epoch = checkpoint["epoch"]
+    assert epoch == {"mind": 34, "beauty": 43}[ds]
+    reference = Path("results/llama3")
+    cfg = json.loads((reference / "configs.json").read_text())[f"{ds}-rqvae-ema-reset"]
+    assert cfg == summary["config"] and cfg["limits"] == limits
+    embedding = json.loads((reference / "embedding.json").read_text())[ds]
+    with (root / "catalog.jsonl").open("rb") as f:
+        assert hashlib.file_digest(f, "sha256").hexdigest() == embedding["catalog_sha"]
+    codes = torch.load(folder / "coll-codes.pt", weights_only=True, map_location="cpu")
+    assert codes.dtype == torch.uint8 and codes.shape == (limits[-1], 8)
+    assert torch.equal(invert(codes[:, 4:]), torch.arange(len(codes)))
+    for period, n in zip(["H", "P1", "P2", "P3"], limits, strict=True):
+        assert health(codes[:n, :4].numpy()) == checkpoint["stages"][period]["catalog"]
+    sha = hashlib.sha256(codes.numpy().tobytes()).hexdigest()
+    print("Verified RQ-VAE EMA reset best coll", ds, epoch, sha, flush=True)
+    return codes, {
+        "epoch": epoch,
+        "code_sha256": sha,
+        "source": str(folder / "coll-codes.pt"),
+    }
 
 
 def training_rows(data, history=False):
@@ -131,11 +163,11 @@ def run(args):
 def run_variant(args, variant, train, test, limits, root, device):
     out = Path(args.out) / args.dataset / str(args.seed) / variant
     out.mkdir(parents=True, exist_ok=True)
-    codes = (
-        None
-        if variant == "atomic"
-        else torch.load(root / f"{variant}.pt", weights_only=True)
-    )
+    codes = source = None
+    if variant == "rqvae-coll":
+        codes, source = best_coll(root, limits)
+    elif variant != "atomic":
+        codes = torch.load(root / f"{variant}.pt", weights_only=True)
 
     def fresh():
         torch.manual_seed(args.seed)
@@ -160,6 +192,8 @@ def run_variant(args, variant, train, test, limits, root, device):
             train=stats,
             **scores,
         )
+        if source is not None:
+            report["quantizer"] = source
         (out / f"{key}.json").write_text(json.dumps(report, indent=2))
         print(args.dataset, variant, key, scores, flush=True)
 
@@ -207,7 +241,7 @@ if __name__ == "__main__":
         "--models",
         nargs="+",
         default=["pq", "rq", "atomic"],
-        choices=["pq", "rq", "atomic"],
+        choices=["pq", "rq", "atomic", "rqvae-coll"],
     )
     ap.add_argument("--seed", type=int, default=2026)
     ap.add_argument("--width", type=int, default=128)
