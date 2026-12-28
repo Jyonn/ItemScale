@@ -16,17 +16,26 @@ from run import best_rqvae
 
 
 @torch.inference_mode()
-def replay(ds, names=ARMS):
+def replay(ds, names=ARMS, *, seed=CONFIG["seed"]):
     root = Path("cache") / ds
     meta = json.loads((root / "meta.json").read_text())
     w = meta["window"]
     limits = [s["items"] for s in meta["periods"]]
     batch = CONFIG["batch"]
-    base = OUT / ds / str(CONFIG["seed"])
+    replica = seed != CONFIG["seed"]
+    if replica:
+        from arrival import BASE
+
+        base = BASE / ds / str(seed)
+    else:
+        base = OUT / ds / str(seed)
     for p, ckpt in enumerate(["M.pt", "M1.pt", "M2.pt"], 1):
         rows = np.loadtxt(root / f"{p}.tsv", dtype=np.int64, ndmin=2)
         end = limits[p]
         stem = f"p{p}-" + ("base" if p == 1 else "ft")
+        if replica:
+            stem = f"p{p}"
+            ckpt = stem + ".pt"
         last = (len(rows) - 1) // batch
         sample = [
             slice(j * batch, (j + 1) * batch) for j in sorted({0, last // 2, last})
@@ -35,7 +44,10 @@ def replay(ds, names=ARMS):
             folder = base / name
             if name in VARIANTS:
                 config, source, fresh = setup(ds, name, limits)
-                record = json.loads((folder / f"{stem}.json").read_text())
+                config.seed = seed
+                record = json.loads(
+                    (folder / ("done.json" if replica else f"{stem}.json")).read_text()
+                )
                 assert record.get("quantizer") == source and record["config"] == vars(
                     config
                 )

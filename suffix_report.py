@@ -8,7 +8,9 @@ from pathlib import Path
 
 import numpy as np
 
+from arrival_report import baseline
 from four_report import audit, export
+from mind_seeds import SEEDS
 from multitask import OUT, collision_suffix
 from rec_report import CONFIG, metrics
 from replay_four import replay
@@ -118,6 +120,39 @@ def diagnostics(ds, catalog, slices):
                     )
 
 
+def replicas():
+    root = Path("cache/mind")
+    meta = json.loads((root / "meta.json").read_text())
+    limits = [s["items"] for s in meta["periods"]]
+    cols = [meta["window"], meta["window"] + 1]
+    y, visible = zip(
+        *(
+            np.loadtxt(root / f"{p}.tsv", dtype=np.int64, usecols=cols, unpack=True)
+            for p in (1, 2, 3)
+        ),
+        strict=True,
+    )
+    target = np.concatenate(y)
+    new = np.concatenate([x >= n for x, n in zip(y, limits[:3], strict=True)])
+    for seed in SEEDS:
+        for name in NAMES:
+            rank = np.concatenate([baseline("mind", p, name, seed) for p in (1, 2, 3)])
+            assert rank.shape == target.shape and np.all(
+                (rank >= 1) & (rank <= np.concatenate(visible))
+            )
+            for label, mask in [("all", slice(None)), ("new", new), ("old", ~new)]:
+                r = rank[mask]
+                yield {
+                    "dataset": "mind",
+                    "seed": seed,
+                    "model": name,
+                    "group": label,
+                    **metrics(r),
+                    "hits100": int((r <= 100).sum()),
+                    "distinct_hits": len(np.unique(target[mask][r <= 10])),
+                }
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, default=Path("results/suffix"))
@@ -131,7 +166,14 @@ if __name__ == "__main__":
         ):
             tables[k].extend(values)
         diagnostics(ds, tables["catalog"], tables["groups"])
-        tables["replay"].extend(replay(ds, NAMES))
+        tables["replay"].extend(
+            {"seed": CONFIG["seed"], **row} for row in replay(ds, NAMES)
+        )
+    tables["mind_seeds"] = list(replicas())
+    for seed in SEEDS[1:]:
+        tables["replay"].extend(
+            {"seed": seed, **row} for row in replay("mind", ("rq4plus1",), seed=seed)
+        )
     for name, rows in tables.items():
         export(out / f"{name}.csv", rows)
     print(
