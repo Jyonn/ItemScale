@@ -20,6 +20,11 @@ from run import best_rqvae, evaluate, fit, read_data
 CAPACITY = 1024**2
 ROOT = Path("runs/conditional")
 MODES = ("cond42", "parallel42", "cond44", "cond41")
+RECIPES = {
+    "fixed": {},
+    "cosine": {},
+    "cosine-long": {"epochs": 10, "ft_epochs": 3, "lr": 5e-4, "ft_lr": 1e-4},
+}
 
 
 def address20(first, stop):
@@ -88,12 +93,14 @@ class ConditionalTiger(SemanticTiger):
         return (4 * sid_ce + F.nll_loss(logp, self.ordinal[y])) / 5
 
 
-def folder(ds, mode, seed):
+def folder(ds, mode, seed, recipe="fixed"):
+    if recipe != "fixed":
+        return Path("runs/schedule") / ds / recipe / str(seed) / mode
     return ROOT / ds / mode if seed == CONFIG["seed"] else ROOT / ds / str(seed) / mode
 
 
-def experiment(ds, mode, train, test, limits, raw, source, seed):
-    dst = folder(ds, mode, seed)
+def experiment(ds, mode, train, test, limits, raw, source, seed, recipe="fixed"):
+    dst = folder(ds, mode, seed, recipe)
     dst.mkdir(parents=True, exist_ok=True)
     codes = catalog(raw, mode)
     parallel = mode == "parallel42"
@@ -106,6 +113,13 @@ def experiment(ds, mode, train, test, limits, raw, source, seed):
         code_sha256=hashlib.sha256(codes.numpy().tobytes()).hexdigest(),
     )
     cfg["seed"] = seed
+    cfg.update(RECIPES[recipe])
+    if recipe != "fixed":
+        cfg.update(
+            recipe=recipe,
+            history_schedule={"warmup": 0.10, "floor": 1e-5},
+            ft_schedule={"warmup": 0.05, "floor": 1e-6},
+        )
     torch.manual_seed(seed)
     if parallel:
         model = MultiTiger(
@@ -141,6 +155,7 @@ def experiment(ds, mode, train, test, limits, raw, source, seed):
             cfg["lr"] if p == 1 else cfg["ft_lr"],
             cfg["batch"],
             cfg["seed"] if p == 1 else cfg["seed"] + p,
+            schedule=cfg.get("history_schedule" if p == 1 else "ft_schedule"),
         )
         assert model.aux_step == 0
         torch.save(model.state_dict(), dst / f"p{p}.pt")
@@ -165,6 +180,7 @@ if __name__ == "__main__":
     parser.add_argument("dataset", choices=["mind", "beauty"])
     parser.add_argument("--modes", choices=MODES, nargs="+", default=MODES)
     parser.add_argument("--seeds", type=int, nargs="+", default=[CONFIG["seed"]])
+    parser.add_argument("--recipe", choices=RECIPES, default="fixed")
     args = parser.parse_args()
     ds = args.dataset
     root = Path("cache") / ds
@@ -172,6 +188,8 @@ if __name__ == "__main__":
     raw, source = best_rqvae(root, limits, "loss")
     for seed in args.seeds:
         for mode in args.modes:
-            if not (folder(ds, mode, seed) / "trained.json").exists():
-                experiment(ds, mode, train, test, limits, raw, source, seed)
+            if not (folder(ds, mode, seed, args.recipe) / "trained.json").exists():
+                experiment(
+                    ds, mode, train, test, limits, raw, source, seed, args.recipe
+                )
     print("COMPLETE")

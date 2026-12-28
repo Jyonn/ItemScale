@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import itertools
 import json
+import math
 import time
 from pathlib import Path
 
@@ -101,12 +102,27 @@ def sync(device):
         torch.cuda.synchronize()
 
 
-def fit(model, data, limit, epochs, lr, batch, seed):
+def warmup_cosine(steps, peak, floor, warmup):
+    """One rate per optimizer update. Peak on the last warmup step."""
+    if not (steps >= 2 and 0 < floor < peak and 0 < warmup < 1):
+        raise ValueError("Invalid warmup/cosine parameters")
+    n = min(steps - 1, max(1, round(steps * warmup)))
+    return [peak * (i / n) for i in range(1, n + 1)] + [
+        floor + (peak - floor) * (1 + math.cos(math.pi * i / (steps - n))) / 2
+        for i in range(1, steps - n + 1)
+    ]
+
+
+def fit(model, data, limit, epochs, lr, batch, seed, *, schedule=None):
     torch.manual_seed(seed)
     model.train()
     sync(data.device)
     t0 = time.monotonic()
     opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=0.01)
+    rates = None
+    if schedule is not None:
+        rates = warmup_cosine(epochs * math.ceil(len(data) / batch), lr, **schedule)
+    step = 0
     losses = []
     for _ in range(epochs):
         log = []
@@ -117,19 +133,31 @@ def fit(model, data, limit, epochs, lr, batch, seed):
                 loss = model.loss(x, y, limit)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            if rates is not None:
+                opt.param_groups[0]["lr"] = rates[step]
             opt.step()
+            step += 1
             log.append(loss.detach())
         losses.append(torch.stack(log).mean().item())
         if not np.isfinite(losses[-1]):
             raise RuntimeError("loss diverged")
         print("epoch", len(losses), losses[-1], flush=True)
     sync(data.device)
-    return {
+    stats = {
         "seconds": time.monotonic() - t0,
         "losses": losses,
-        "steps": epochs * len(log),
+        "steps": step,
         "targets": int((data[:, W:] >= 0).sum()),
     }
+    if rates is not None:
+        assert step == len(rates)
+        stats.update(
+            first_lr=rates[0],
+            peak_lr=max(rates),
+            last_lr=rates[-1],
+            warmup_steps=rates.index(max(rates)) + 1,
+        )
+    return stats
 
 
 @torch.inference_mode()
