@@ -1,5 +1,7 @@
 # ItemScale
 
+[只更新地址嵌入对新品与旧商品的影响](ADDRESS.md)
+
 [新品入库对齐与 MIND 五种子排名分析](ARRIVAL.md)
 
 [四层模型、商品级损失与地址对齐实验](MULTITASK.md)
