@@ -1,5 +1,7 @@
 # ItemScale
 
+[四层模型、商品级损失与地址对齐实验](MULTITASK.md)
+
 [4+4 推荐实验 · 最低 loss 和最低 coll](CHECKPOINTS.md)
 
 [4+4 与 Atomic ID 的滚动推荐对比（Llama 3 + RQ-VAE）](RECOMMENDATION.md)
