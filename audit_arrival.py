@@ -16,24 +16,24 @@ from rec_report import CONFIG
 
 
 @torch.inference_mode()
-def replay(ds):
+def replay(ds, *, base=BASE, rates=RATES, include_seeds=True):
     root = Path("cache") / ds
     meta = json.loads((root / "meta.json").read_text())
     limits = [x["items"] for x in meta["periods"]]
     w = meta["window"]
     batch = CONFIG["batch"]
-    trials = [(2026, k) for k in RATES]
-    if ds == "mind":
+    trials = [(2026, k) for k in rates]
+    if include_seeds and ds == "mind":
         trials.extend((seed, name) for seed in SEEDS for name in MODELS)
     for p in [1, 2, 3]:
         arr = np.loadtxt(root / f"{p}.tsv", dtype=np.int64)
         end = limits[p]
         for seed, name in trials:
-            variant = "item-align" if name in RATES else name
+            variant = "item-align" if name in rates else name
             _, source, fresh = setup(ds, variant, limits)
             model = fresh()
-            if name in RATES:
-                folder = BASE / ds / name
+            if name in rates:
+                folder = base / ds / name
                 log = json.loads((folder / "summary.json").read_text())[p - 1]
                 assert source == log["source"]
                 state = folder / f"p{p}.pt"
@@ -59,7 +59,7 @@ def replay(ds):
                 torch.load(state, weights_only=True, map_location="cpu")
             )
             model.eval()
-            if name in RATES:
+            if name in rates:
                 assert alignment(model, limits[p - 1], end) == log["new_alignment"]
             count = 0
             for block in ix:

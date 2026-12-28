@@ -1,13 +1,32 @@
 import unittest
 
+import numpy as np
 import torch
 from torch.nn import functional as F
 
 from address_only import AddressOnly, N
+from address_report import overlap
+from encode import address
 from multitask import MultiTiger
 
 
 class Freeze(unittest.TestCase):
+    def test_overlap_uses_only_arrivals_before_impression(self):
+        all_ids = address(0, 600).numpy()
+        visible = np.array([7, 8, 35, 120, 300, 600, 600])
+        y = np.array([0, 1, 2, 3, 4, 5, 8])
+        masks = np.array(
+            [
+                (all_ids[7:b] == all_ids[i]).any(0)
+                for i, b in zip(y, visible, strict=True)
+                if i < 7
+            ]
+        )
+        got = overlap(y, visible, 7, len(all_ids))
+        self.assertEqual(got["old_events"], 6)
+        self.assertEqual(got["with_shared_row"], masks.any(1).sum())
+        self.assertEqual(got["all_four_shared"], masks.all(1).sum())
+
     def test_active_rows_only_and_resumed_rec(self):
         torch.manual_seed(37)
         codes = torch.tensor([[1] * 8, [2] * 8, [3] * 4 + [1] * 4], dtype=torch.uint8)
