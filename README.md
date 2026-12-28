@@ -1,5 +1,7 @@
 # ItemScale
 
+[两位 1024 的 AID、条件双头与 MIND 五种子复验](CONDITIONAL.md)
+
 [4+1 双头融合与五位串行 Beam Search](BEAM.md)
 
 [RQ 四位语义码加一位防碰撞码 · 仅 REC](SUFFIX.md)
