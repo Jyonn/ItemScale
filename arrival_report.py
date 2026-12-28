@@ -139,6 +139,7 @@ def summarize(ds, rows, pairs, updates, replicas, stories):
             ]:
                 x, y, u = d[arm][mask], d[ctrl][mask], d["user"][mask]
                 delta, lo, hi = paired(x, y, u)
+                _, item_lo, item_hi = paired(x, y, d["target"][mask])
                 pairs.append(
                     {
                         "dataset": ds,
@@ -150,6 +151,8 @@ def summarize(ds, rows, pairs, updates, replicas, stories):
                         "ndcg_delta_pp": delta,
                         "lower95_pp": lo,
                         "upper95_pp": hi,
+                        "item_lower95_pp": item_lo,
+                        "item_upper95_pp": item_hi,
                         "lost_top10": int(((x > 10) & (y <= 10)).sum()),
                         "gained_top10": int(((x <= 10) & (y > 10)).sum()),
                     }
