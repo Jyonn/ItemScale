@@ -1,5 +1,7 @@
 # ItemScale
 
+[4+4 推荐实验 · 最低 loss 和最低 coll](CHECKPOINTS.md)
+
 [4+4 与 Atomic ID 的滚动推荐对比（Llama 3 + RQ-VAE）](RECOMMENDATION.md)
 
 [Llama 3 的 PQ-VAE 与 RQ-VAE 码本实验](QUANTIZERS.md) · [基础实验报告](BASELINE.md) · [四期数据统计与分析](WINDOWS.md) · [MIND 全部指标](results/2026/mind-metrics.csv) · [Beauty 全部指标](results/2026/beauty-metrics.csv)

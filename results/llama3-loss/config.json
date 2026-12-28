@@ -1,0 +1,37 @@
+{
+  "training": {
+    "seed": 2026,
+    "width": 128,
+    "batch": 256,
+    "epochs": 3,
+    "ft_epochs": 1,
+    "lr": 0.001,
+    "ft_lr": 0.0003
+  },
+  "quantizers": {
+    "mind": {
+      "rqvae-loss": {
+        "epoch": 150,
+        "code_sha256": "569c1c650e526f3d00e904b6af4c2079e3a2e4032b13490c801724c6b046f784",
+        "source": "runs/llama3/mind/rqvae/ema-reset/loss-codes.pt"
+      },
+      "rqvae-coll": {
+        "epoch": 34,
+        "code_sha256": "4f74b9e52d09332e581f083a8baa8c4a9a5aa7c071f8151da52b72d5626b8131",
+        "source": "runs/llama3/mind/rqvae/ema-reset/coll-codes.pt"
+      }
+    },
+    "beauty": {
+      "rqvae-loss": {
+        "epoch": 3056,
+        "code_sha256": "d18d1f3d6f27f43145b865ef95ff597a2c5400833cb7d8abc1ed7b0eaa6033d8",
+        "source": "runs/llama3/beauty/rqvae/ema-reset/loss-codes.pt"
+      },
+      "rqvae-coll": {
+        "epoch": 43,
+        "code_sha256": "fbf9b11fd5aa2828f4e29e72dcedb7ef17c215462993df86ecf14d755249568a",
+        "source": "runs/llama3/beauty/rqvae/ema-reset/coll-codes.pt"
+      }
+    }
+  }
+}
