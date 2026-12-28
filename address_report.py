@@ -277,6 +277,46 @@ def validate_curve(path, epochs):
             )
 
 
+def comparison(rows):
+    """Use the matching Atomic ID denominator for each period."""
+    scores = {(r["dataset"], str(r["period"]), r["model"], r["group"]): r for r in rows}
+    assert len(scores) == len(rows)
+    labels = {"atomic-rec": "Atomic ID", "item": "4+4 Item CE"}
+    lines = [
+        "# 四层推荐的分期结果",
+        "",
+        "按首次入库期区分新品和旧商品。合并按正例加权。相对变化按整体 NDCG@10 计算。前十命中按正例次数计。各组配置见[实验报告](../../ADDRESS_EPOCHS.md)。",
+    ]
+    for ds, title in [("mind", "MIND"), ("beauty", "Beauty")]:
+        for period in ("pool", "1", "2", "3"):
+            heading = "三期合并" if period == "pool" else f"P{period}"
+            ref = scores[ds, period, "atomic-rec", "all"]["ndcg10"]
+            lines.extend(
+                [
+                    "",
+                    f"## {title} · {heading}",
+                    "",
+                    "| 设置 | 新品前十命中 | 旧商品前十命中 | 新品 NDCG@10 | 旧商品 NDCG@10 | 整体 NDCG@10 | 相对 Atomic ID |",
+                    "|---|---:|---:|---:|---:|---:|---:|",
+                ]
+            )
+            for name in [*labels, *RATES, *ARMS]:
+                new, old, total = [
+                    scores[ds, period, name, g] for g in ("new", "old", "all")
+                ]
+                assert new["n"] + old["n"] == total["n"]
+                delta = (
+                    "—"
+                    if name == "atomic-rec"
+                    else f"{(total['ndcg10'] / ref - 1) * 100:+.2f}%"
+                )
+                lines.append(
+                    f"| {labels.get(name, name)} | {new['hits']:,} / {new['n']:,} | {old['hits']:,} / {old['n']:,} | "
+                    f"{new['ndcg10']:.8f} | {old['ndcg10']:.8f} | {total['ndcg10']:.8f} | {delta} |"
+                )
+    return "\n".join(lines) + "\n"
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--output", type=Path, default=Path("results/address"))
@@ -305,6 +345,7 @@ if __name__ == "__main__":
         ("epochs", epochs),
     ]:
         export(out / f"{file}.csv", values)
+    (out / "comparison.md").write_text(comparison(rows))
     print(
         "Verified",
         sum(v["checked"] for v in audit),
