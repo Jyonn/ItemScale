@@ -88,8 +88,12 @@ class ConditionalTiger(SemanticTiger):
         return (4 * sid_ce + F.nll_loss(logp, self.ordinal[y])) / 5
 
 
-def experiment(ds, mode, train, test, limits, raw, source):
-    dst = ROOT / ds / mode
+def folder(ds, mode, seed):
+    return ROOT / ds / mode if seed == CONFIG["seed"] else ROOT / ds / str(seed) / mode
+
+
+def experiment(ds, mode, train, test, limits, raw, source, seed):
+    dst = folder(ds, mode, seed)
     dst.mkdir(parents=True, exist_ok=True)
     codes = catalog(raw, mode)
     parallel = mode == "parallel42"
@@ -101,7 +105,8 @@ def experiment(ds, mode, train, test, limits, raw, source):
         beam=None if parallel else 50,
         code_sha256=hashlib.sha256(codes.numpy().tobytes()).hexdigest(),
     )
-    torch.manual_seed(cfg["seed"])
+    cfg["seed"] = seed
+    torch.manual_seed(seed)
     if parallel:
         model = MultiTiger(
             codes,
@@ -159,12 +164,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("dataset", choices=["mind", "beauty"])
     parser.add_argument("--modes", choices=MODES, nargs="+", default=MODES)
+    parser.add_argument("--seeds", type=int, nargs="+", default=[CONFIG["seed"]])
     args = parser.parse_args()
     ds = args.dataset
     root = Path("cache") / ds
     train, test, limits = read_data(root, torch.device("cuda"))
     raw, source = best_rqvae(root, limits, "loss")
-    for mode in args.modes:
-        if not (ROOT / ds / mode / "trained.json").exists():
-            experiment(ds, mode, train, test, limits, raw, source)
+    for seed in args.seeds:
+        for mode in args.modes:
+            if not (folder(ds, mode, seed) / "trained.json").exists():
+                experiment(ds, mode, train, test, limits, raw, source, seed)
     print("COMPLETE")
