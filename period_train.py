@@ -11,14 +11,15 @@ import numpy as np
 import torch
 from torch.nn import functional as F
 
-from mind_seeds import MODELS, SEEDS
+from mind_seeds import MODELS as BASELINES, SEEDS
 from multitask import setup
 from period_split import ROOT, digest, manifest
 from prepare import WINDOW as W
 from rec_report import metrics
 from run import evaluate, read_data, sync
 
-CASES = [("mind", 2026), ("beauty", 2026), *(("mind", s) for s in SEEDS[1:])]
+MODELS = ("rq4plus1", *BASELINES)
+CASES = [(ds, seed) for seed in SEEDS for ds in ("mind", "beauty")]
 STAGES = ((1, "base"), (2, "ft"), (2, "retrain"), (3, "ft"), (3, "retrain"))
 
 
