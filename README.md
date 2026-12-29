@@ -1,6 +1,6 @@
 # ItemScale
 
-[按期验证与早停 · 微调对比累计重训](PERIOD.md) · [交互曲线](results/period/curves.html)
+[MIND 与 Beauty 五种子 · 4+1、4+4 和 Atomic ID 的按期微调及累计重训](PERIOD.md) · [交互曲线](results/period/curves.html)
 
 [动态更新 · 逐期微调、跳过更新与累计重训](DYNAMIC.md)
 
