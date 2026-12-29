@@ -3,6 +3,7 @@
 import fcntl
 import json
 import math
+import os
 import time
 from itertools import count
 from pathlib import Path
@@ -25,7 +26,8 @@ STAGES = ((1, "base"), (2, "ft"), (2, "retrain"), (3, "ft"), (3, "retrain"))
 
 
 def folder(ds, seed, name, p, method):
-    return ROOT / ds / str(seed) / name / f"p{p}-{method}"
+    root = ROOT / "local" if os.getenv("ITEMSCALE_CODE_SOURCE") == "local" else ROOT
+    return root / ds / str(seed) / name / f"p{p}-{method}"
 
 
 def prior(ds, seed, name, p):

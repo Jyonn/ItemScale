@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 REFERENCE = ROOT / "results/period"
-DATASETS = ("beauty", "mind")
+DATASETS = ("mind", "beauty")
 SEEDS = tuple(range(2026, 2031))
 LABELS = {"atomic-rec": "Atomic ID", "item": "4+4", "rq4plus1": "4+1"}
 FILES = {
@@ -157,6 +157,33 @@ def display(summary):
         print(f"{ds:7} P{p}     {method:10}", "".join(f"{v[m]:10.6f}" for m in LABELS))
 
 
+def differences(metrics):
+    """Always match an individual run to the same seed in the released table."""
+
+    def key(row):
+        return tuple(
+            str(row[k]) for k in ("dataset", "period", "model", "seed", "strategy")
+        )
+
+    reference = {
+        key(r): r for r in read_csv(REFERENCE / "metrics.csv") if r["group"] == "all"
+    }
+    for row in metrics:
+        if row["group"] != "all":
+            continue
+        original = reference[key(row)]
+        assert int(original["n"]) == row["n"]
+        yield {
+            **{k: row[k] for k in ("dataset", "period", "model", "seed", "strategy")},
+            "n": row["n"],
+            "ndcg10": row["ndcg10"],
+            "reference_ndcg10": float(original["ndcg10"]),
+            "delta": row["ndcg10"] - float(original["ndcg10"]),
+            "recall10": row["recall10"],
+            "reference_recall10": float(original["recall10"]),
+        }
+
+
 def check_cache(ds):
     from period_split import manifest
 
@@ -281,6 +308,7 @@ def main():
 
         dst = Path("outputs") / f"{args.dataset}-{args.seed}-{args.codes}"
         tables = report(cases, include_fixed=False)
+        tables["comparison"] = list(differences(tables["metrics"]))
         tables["drift"] = [r for ds in datasets for r in drift(ds)]
         for name, rows in tables.items():
             if rows:

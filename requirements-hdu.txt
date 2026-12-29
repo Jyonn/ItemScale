@@ -1,0 +1,6 @@
+# Reference environment: Linux x86_64, CPython 3.12.3, PyTorch CUDA 12.8.
+-r requirements.txt
+numpy==2.5.5
+huggingface_hub==0.36.2
+safetensors==0.8.0
+tokenizers==0.21.4
