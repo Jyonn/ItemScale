@@ -13,6 +13,8 @@ from autoencoders import (
 from autoencoders.data.base import TensorSpec
 from torch import nn
 
+from prepare import DATA
+
 K = 256
 MOD = 1 << 32
 MULT = 2654435761
@@ -59,7 +61,7 @@ def append(q, vectors, start):
 def embed(text, device):
     from transformers import AutoModel, AutoTokenizer
 
-    root = Path.home() / "Data/MiniLM"
+    root = DATA / "MiniLM"
     tok = AutoTokenizer.from_pretrained(root, local_files_only=True)
     net = AutoModel.from_pretrained(root, local_files_only=True).to(device).eval()
     chunks = []

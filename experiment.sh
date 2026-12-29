@@ -5,7 +5,8 @@ export PATH="$PWD/.venv/bin:$PATH"
 export OMP_NUM_THREADS=4
 export TOKENIZERS_PARALLELISM=false
 bash download.sh
-(cd ~/Data && sha256sum -c ~/Code/ItemScale/SHA256SUMS)
+repo="$PWD"
+(cd "${ITEMSCALE_DATA:-$HOME/Data}" && sha256sum -c "$repo/SHA256SUMS")
 python test_itemscale.py
 python prepare.py
 for dataset in mind beauty; do
