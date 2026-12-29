@@ -5,6 +5,7 @@ import hashlib
 import itertools
 import json
 import math
+import os
 import time
 from pathlib import Path
 
@@ -17,10 +18,36 @@ from prepare import WINDOW as W
 
 def best_rqvae(root, limits, metric):
     """Use the audited frozen RQ-VAE export, keeping the baseline cache intact."""
-    from encode import invert
-    from train_codes import health
+    from encode import address, invert
 
     ds = root.name
+    mode = os.getenv("ITEMSCALE_CODE_SOURCE", "original")
+    if mode not in ("frozen", "local", "original"):
+        raise ValueError(f"Unknown code source {mode}")
+    reference = Path("results/llama3")
+    embedding = json.loads((reference / "embedding.json").read_text())[ds]
+    with (root / "catalog.jsonl").open("rb") as f:
+        if hashlib.file_digest(f, "sha256").hexdigest() != embedding["catalog_sha"]:
+            raise ValueError(
+                f"{ds}: catalog contents or item ordering differ from the reference"
+            )
+    if mode == "frozen":
+        if metric != "loss":
+            raise ValueError("Released RQ codes are for the loss checkpoint only")
+        q = json.loads(Path("results/llama3-loss/config.json").read_text())[
+            "quantizers"
+        ][ds]["rqvae-loss"]
+        raw = np.fromfile(Path("artifacts") / f"{ds}.rq4", dtype=np.uint8)
+        semantic = torch.from_numpy(raw.reshape(limits[-1], 4))
+        codes = torch.cat([semantic, address(0, limits[-1])], dim=1)
+        if hashlib.sha256(codes.numpy().tobytes()).hexdigest() != q["code_sha256"]:
+            raise ValueError(
+                f"{ds}: reconstructed codes differ from the published checkpoint"
+            )
+        return codes, q
+
+    from train_codes import health
+
     folder = Path("runs/llama3") / ds / "rqvae" / "ema-reset"
     summary = json.loads((folder / "done.json").read_text())
     checkpoint = summary["checkpoints"][metric]
@@ -29,20 +56,22 @@ def best_rqvae(root, limits, metric):
         "coll": {"mind": 34, "beauty": 43},
         "loss": {"mind": 150, "beauty": 3056},
     }
-    assert epoch == expected[metric][ds]
-    reference = Path("results/llama3")
+    if mode == "original":
+        assert epoch == expected[metric][ds]
+    else:
+        assert 1 <= epoch <= summary["stop_epoch"]
     cfg = json.loads((reference / "configs.json").read_text())[f"{ds}-rqvae-ema-reset"]
     assert cfg == summary["config"] and cfg["limits"] == limits
-    embedding = json.loads((reference / "embedding.json").read_text())[ds]
-    with (root / "catalog.jsonl").open("rb") as f:
-        assert hashlib.file_digest(f, "sha256").hexdigest() == embedding["catalog_sha"]
     codes = torch.load(
         folder / f"{metric}-codes.pt", weights_only=True, map_location="cpu"
     )
     assert codes.dtype == torch.uint8 and codes.shape == (limits[-1], 8)
     assert torch.equal(invert(codes[:, 4:]), torch.arange(len(codes)))
     for period, n in zip(["H", "P1", "P2", "P3"], limits, strict=True):
-        assert health(codes[:n, :4].numpy()) == checkpoint["stages"][period]["catalog"]
+        for k, v in health(codes[:n, :4].numpy()).items():
+            np.testing.assert_allclose(
+                v, checkpoint["stages"][period]["catalog"][k], rtol=1e-10
+            )
     sha = hashlib.sha256(codes.numpy().tobytes()).hexdigest()
     print("Verified RQ-VAE EMA reset best", metric, ds, epoch, sha, flush=True)
     return codes, {

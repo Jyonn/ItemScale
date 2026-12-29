@@ -3,13 +3,14 @@
 import ast
 import gzip
 import json
+import os
 import sys
 from collections import defaultdict
 from datetime import UTC, datetime
 from itertools import groupby
 from pathlib import Path
 
-DATA = Path.home() / "Data"
+DATA = Path(os.getenv("ITEMSCALE_DATA", "~/Data")).expanduser().resolve()
 WINDOW = 20
 
 

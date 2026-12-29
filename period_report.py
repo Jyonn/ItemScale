@@ -141,7 +141,7 @@ def verify(dst, key, cut, y, visible, limits, counts, source, tables):
     return results
 
 
-def report(cases):
+def report(cases, *, include_fixed=True):
     tables = {
         name: []
         for name in (
@@ -165,8 +165,10 @@ def report(cases):
         q = json.loads(Path("results/llama3-loss/config.json").read_text())[
             "quantizers"
         ][ds]["rqvae-loss"]
-        raw, frozen = best_rqvae(base, limits, "loss")
-        assert frozen == q
+        raw, source = best_rqvae(base, limits, "loss")
+        if include_fixed:
+            assert source == q
+        q = source
         codes = collision_suffix(raw[:, :4]).numpy()
         assert np.unique(codes, axis=0).shape == codes.shape
         for end in limits:
@@ -246,7 +248,11 @@ def report(cases):
                         if strategy in pairs:
                             pairs[strategy].append(r)
                         # Only the original two baselines have all fixed-epoch controls.
-                        if name in BASELINES and (ds == "mind" or seed == 2026):
+                        if (
+                            include_fixed
+                            and name in BASELINES
+                            and (ds == "mind" or seed == 2026)
+                        ):
                             ref, baseline = load(ds, seed, name, p, strategy, source)
                             assert metrics(baseline) == ref["all"] and len(
                                 baseline

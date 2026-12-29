@@ -7,3 +7,12 @@ cache/
 *.pt
 *.npy
 .env
+.venv-*/
+.ruff_cache/
+.pytest_cache/
+.DS_Store
+Data/
+outputs/
+*.safetensors
+*.part
+.env.*

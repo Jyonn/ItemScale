@@ -2,13 +2,16 @@
 
 import hashlib
 import json
+import sys
 import time
 from pathlib import Path
 
 import torch
 from transformers import AutoModel, AutoTokenizer
 
-WEIGHTS = Path.home() / "Data/Meta-Llama-3-8B"
+from prepare import DATA
+
+WEIGHTS = DATA / "Meta-Llama-3-8B"
 MODEL = "meta-llama/Meta-Llama-3-8B"
 SHA = [
     "f2c144103072514542e327fa8080bd375cb300f2d453fba9ca3aea81d0d4cf33",
@@ -95,5 +98,7 @@ if __name__ == "__main__":
         .eval()
     )
     assert backbone.config.hidden_size == 4096
-    for name in ["mind", "beauty"]:
+    for name in sys.argv[1:] or ["mind", "beauty"]:
+        if name not in ("mind", "beauty"):
+            raise ValueError(name)
         extract(name, backbone, tokenizer)

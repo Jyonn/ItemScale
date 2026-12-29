@@ -181,12 +181,12 @@ def stage(ds, seed, name, p, method, data, split):
     print("DONE", dst, info, scores["all"], flush=True)
 
 
-def worker():
+def worker(cases=CASES):
     # Workers claim a stage at a time. A completed parent is immutable.
     current = None
     while True:
         claimed = False
-        for ds, seed in CASES:
+        for ds, seed in cases:
             for p, method in STAGES:
                 for name in MODELS:
                     dst = folder(ds, seed, name, p, method)

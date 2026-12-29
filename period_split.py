@@ -3,12 +3,13 @@
 import hashlib
 import itertools
 import json
+import os
 import tempfile
 from pathlib import Path
 
 from prepare import DATA, beauty, build, mind
 
-ROOT = Path("runs/period")
+ROOT = Path(os.getenv("ITEMSCALE_PERIOD_ROOT", "runs/period"))
 
 
 def cutoff(times):
