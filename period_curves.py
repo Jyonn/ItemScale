@@ -18,7 +18,13 @@ with (root / "curves.csv").open() as f:
                 ],
             ]
         )
-assert len(runs) == 60
+assert set(runs) == {
+    f"{ds}-{seed}-{model}-{stage}"
+    for ds in ("mind", "beauty")
+    for seed in range(2026, 2031)
+    for model in ("item", "rq4plus1", "atomic-rec")
+    for stage in ("1-base", "2-ft", "2-retrain", "3-ft", "3-retrain")
+}
 
 html = """<!DOCTYPE html>
 <html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -36,7 +42,7 @@ input{width:100%;accent-color:#0f7565;margin:16px 0}small{color:#526a70}#info{pa
 <nav>
 <label>数据集<select id="ds"><option value="mind">MIND</option><option value="beauty">Beauty</option></select></label>
 <label>随机种子<select id="seed"><option>2026</option><option>2027</option><option>2028</option><option>2029</option><option>2030</option></select></label>
-<label>模型<select id="model"><option value="item">4+4 Item CE</option><option value="atomic-rec">Atomic ID</option></select></label>
+<label>模型<select id="model"><option value="rq4plus1">4+1 Item CE</option><option value="item">4+4 Item CE</option><option value="atomic-rec">Atomic ID</option></select></label>
 <label>验证期与训练方式<select id="stage"><option value="1-base">P1 · History 初训</option><option value="2-ft">P2 · 微调 P1</option><option value="2-retrain">P2 · 累计重训</option><option value="3-ft">P3 · 微调 P2</option><option value="3-retrain">P3 · 累计重训</option></select></label></nav>
 <output id="summary"></output>
 <input id="slider" type="range" min="0" aria-label="查看轮次"><div id="info"></div><main id="charts"></main>
@@ -45,9 +51,6 @@ input{width:100%;accent-color:#0f7565;margin:16px 0}small{color:#526a70}#info{pa
 const runs=DATA_HERE, el=id=>document.getElementById(id), slider=el('slider');
 let rows,best;
 function selectRun(){
- const beauty=el('ds').value==='beauty';
- if(beauty) el('seed').value='2026';
- el('seed').disabled=beauty;
  rows=runs[['ds','seed','model','stage'].map(id=>el(id).value).join('-')];
  best=rows.reduce((a,b)=>a[3]>=b[3]?a:b);
  el('summary').textContent='最佳轮 '+best[0]+'　验证 NDCG@10 '+best[3].toFixed(6)+'　停止轮 '+rows.at(-1)[0];

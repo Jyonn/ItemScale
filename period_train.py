@@ -11,7 +11,8 @@ import numpy as np
 import torch
 from torch.nn import functional as F
 
-from mind_seeds import MODELS as BASELINES, SEEDS
+from mind_seeds import MODELS as BASELINES
+from mind_seeds import SEEDS
 from multitask import setup
 from period_split import ROOT, digest, manifest
 from prepare import WINDOW as W

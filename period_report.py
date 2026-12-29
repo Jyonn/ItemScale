@@ -1,6 +1,7 @@
 """Audit the selected checkpoints and compare both recipes on identical test suffixes."""
 
 import argparse
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -9,11 +10,53 @@ import numpy as np
 
 from dynamic_report import cohorts, influence, item_gain, load, summarize
 from four_report import export
-from mind_seeds import MODELS
+from mind_seeds import MODELS as BASELINES
+from multitask import collision_suffix
 from period_split import digest, manifest
-from period_train import CASES, STAGES, folder, prior
+from period_train import CASES, MODELS, STAGES, folder, prior
 from prepare import WINDOW as W
 from rec_report import metrics
+from run import best_rqvae
+from suffix_report import categories
+
+
+def contrasts(rows):
+    """Compare models on the same events and seeds, separately from FT vs retrain."""
+    buckets = {}
+    for row in rows:
+        key = tuple(row[k] for k in ("dataset", "period", "strategy", "group"))
+        by_seed = buckets.setdefault(key, {}).setdefault(row["model"], {})
+        assert row["seed"] not in by_seed
+        by_seed[row["seed"]] = row
+    for (ds, p, strategy, group), arms in buckets.items():
+        seeds = sorted(arms["item"])
+        assert set(arms) == set(MODELS)
+        assert all(sorted(a) == seeds for a in arms.values())
+        assert len({v["n"] for a in arms.values() for v in a.values()}) == 1
+        scores = {m: np.array([a[s]["ndcg10"] for s in seeds]) for m, a in arms.items()}
+        for m, ref in (
+            ("rq4plus1", "item"),
+            ("rq4plus1", "atomic-rec"),
+            ("item", "atomic-rec"),
+        ):
+            delta = scores[m] - scores[ref]
+            baseline = scores[ref].mean()
+            yield {
+                "dataset": ds,
+                "period": p,
+                "strategy": strategy,
+                "group": group,
+                "model": m,
+                "reference": ref,
+                "seeds": len(seeds),
+                "ndcg_delta": delta.mean(),
+                "delta_sd": delta.std(ddof=1) if len(seeds) > 1 else "",
+                "relative_pct": 100 * delta.mean() / baseline if baseline else "",
+                "wins": int((delta > 0).sum()),
+                "ties": int((delta == 0).sum()),
+                "min_delta": delta.min(),
+                "max_delta": delta.max(),
+            }
 
 
 def verify(dst, key, cut, y, visible, limits, counts, source, tables):
@@ -122,6 +165,23 @@ def report(cases):
         q = json.loads(Path("results/llama3-loss/config.json").read_text())[
             "quantizers"
         ][ds]["rqvae-loss"]
+        raw, frozen = best_rqvae(base, limits, "loss")
+        assert frozen == q
+        codes = collision_suffix(raw[:, :4]).numpy()
+        assert np.unique(codes, axis=0).shape == codes.shape
+        for end in limits:
+            np.testing.assert_array_equal(
+                codes[:end], collision_suffix(raw[:end, :4]).numpy()
+            )
+        sources = {
+            "atomic-rec": None,
+            "item": q,
+            "rq4plus1": {
+                **q,
+                "sid_sha256": hashlib.sha256(codes.tobytes()).hexdigest(),
+            },
+        }
+        prefixes = [bytes(r) for r in codes[:, :4].tolist()]
         catalog = [
             json.loads(line)[0]
             for line in (base / "catalog.jsonl").read_text().splitlines()
@@ -150,8 +210,11 @@ def report(cases):
             else:
                 prev = np.loadtxt(base / f"{p - 1}.tsv", dtype=np.int64, usecols=W)
                 groups = cohorts(target, limits, p, prev)
+            kind = categories(prefixes, codes[:, 4], target, visible[k:])
+            for i, label in enumerate(("rq-single", "rq-first", "rq-later")):
+                groups[label] = kind == i
             for name in MODELS:
-                source = q if name == "item" else None
+                source = sources[name]
                 pairs = {"ft": [], "retrain": []}
                 for seed in seeds:
                     results = {}
@@ -182,11 +245,13 @@ def report(cases):
                         }
                         if strategy in pairs:
                             pairs[strategy].append(r)
-                        ref, baseline = load(ds, seed, name, p, strategy, source)
-                        assert metrics(baseline) == ref["all"] and len(baseline) == len(
-                            y
-                        )
-                        tables["fixed"].append({**key, **metrics(baseline[k:])})
+                        # Only the original two baselines have all fixed-epoch controls.
+                        if name in BASELINES and (ds == "mind" or seed == 2026):
+                            ref, baseline = load(ds, seed, name, p, strategy, source)
+                            assert metrics(baseline) == ref["all"] and len(
+                                baseline
+                            ) == len(y)
+                            tables["fixed"].append({**key, **metrics(baseline[k:])})
                         for g, mask in groups.items():
                             if not mask.any():
                                 continue
@@ -216,6 +281,7 @@ def report(cases):
                     )
     for row in summarize(tables["metrics"]):
         tables["paired" if "reference" in row else "summary"].append(row)
+    tables["contrasts"] = list(contrasts(tables["metrics"]))
     assert len(tables["training"]) == len(cases) * len(MODELS) * len(STAGES)
     return tables
 
@@ -237,5 +303,7 @@ if __name__ == "__main__":
     ]
     assert cases
     for table, rows in report(cases).items():
+        if not rows and args.completed and table == "fixed":
+            continue
         export(args.output / f"{table}.csv", rows)
         print(table, len(rows))
